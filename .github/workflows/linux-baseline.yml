@@ -1,0 +1,49 @@
+name: Linux baseline
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  baseline:
+    name: Linux / ${{ matrix.lane }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [interpreter, jit]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential autoconf automake libtool pkg-config libpcre2-dev libssl-dev sqlite3
+      - name: Build and test
+        shell: bash
+        run: |
+          bash tools/mull/verify-baseline.sh "${{ matrix.lane }}" full 2>&1 | tee mull-baseline.log
+        env:
+          JOBS: '2'
+      - name: Archive build and test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: baseline-${{ matrix.lane }}
+          path: |
+            mull-baseline.log
+            mux/config.log
+            test-logs/
+            testcases/smoke.log
+            testcases/smoke.fail/
+          if-no-files-found: warn

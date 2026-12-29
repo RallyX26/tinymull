@@ -1,5 +1,8 @@
 #
 # astbench_fn.mux - Test Cases for astbench().
+# TinyMULL change (2026-12-29): validate the #2133 report format in both
+# JIT-enabled and interpreter-only builds, retaining numeric JIT assertions
+# when the JIT is present. See TinyMULL issue #2.
 #
 # astbench() had no reference anywhere in the corpus, which is how #1382
 # survived: the function formats its report with "%.2f", and
@@ -24,6 +27,9 @@
 -
 @set test_astbench_fn=INHERIT QUIET
 -
+&tr.has_jit test_astbench_fn=
+  [strmatch(jitstats(),*eval_attempts=*)]
+-
 &tr.tc000 test_astbench_fn=
   @log smoke=Beginning astbench function test cases.;
   &r.add me=[astbench(add(1,2),10)];
@@ -34,15 +40,21 @@
 #
 # Test Case #1 - astbench returns its report instead of aborting.
 #
-# The shape is "ast=<f>us jit=<f>us ratio=<f>x result=<value>".  Matching
-# the trailing result pins that the benchmarked expression really ran;
-# matching the us/x markers pins that the floating-point fields were
-# formatted rather than dropped.
+# The JIT-enabled build reports numeric JIT and ratio fields for these
+# benchmark expressions. A build without JIT reports "jit=declined ratio=n/a"
+# (#2133). Assert the appropriate form, not a fabricated JIT measurement.
+# The trailing result pins that the benchmarked expression really ran.
 #
 &tr.tc001 test_astbench_fn=
-  @if cand(
-        strmatch(v(r.add), ast=*us jit=*us ratio=*x result=3),
-        strmatch(v(r.str), ast=*us jit=*us ratio=*x result=abcd)
+  @if ifelse(u(me/tr.has_jit),
+        cand(
+          strmatch(v(r.add), ast=*us jit=*us ratio=*x result=3),
+          strmatch(v(r.str), ast=*us jit=*us ratio=*x result=abcd)
+        ),
+        cand(
+          strmatch(v(r.add), ast=*us jit=declined ratio=n/a result=3),
+          strmatch(v(r.str), ast=*us jit=declined ratio=n/a result=abcd)
+        )
       )=
   {
     @log smoke=TC001: astbench returns a formatted report. Succeeded.
@@ -60,14 +72,17 @@
 # the ast and ratio fields.  MUX wildcards are '*' and '?' only; '#' is a
 # literal here, which is why these use '?'.
 #
-# The values themselves are not asserted.  jit= is legitimately 0.00 on a
-# build without TINYMUX_JIT, and ratio= follows it, so pinning magnitudes
-# would make this fail on configuration rather than on behaviour.
+# The measured values themselves are not asserted. The AST timing must
+# always be formatted. Only an actual JIT measurement has numeric JIT and
+# ratio fields; without JIT both fields must be explicit non-measurements.
 #
 &tr.tc002 test_astbench_fn=
   @if cand(
         strmatch(v(r.add), ast=?*.??us *),
-        strmatch(v(r.add), *ratio=?*.?x *),
+        ifelse(u(me/tr.has_jit),
+          strmatch(v(r.add), *jit=?*.??us ratio=?*.?x result=3),
+          strmatch(v(r.add), *jit=declined ratio=n/a result=3)
+        ),
         not(strmatch(v(r.add), *f*us*))
       )=
   {
@@ -109,7 +124,10 @@
 # otherwise: the report still looks perfectly well-formed.
 #
 &tr.tc004 test_astbench_fn=
-  @if strmatch(v(r.pre), KEEPMEast=*us jit=*us ratio=*x result=3)=
+  @if ifelse(u(me/tr.has_jit),
+        strmatch(v(r.pre), KEEPMEast=*us jit=*us ratio=*x result=3),
+        strmatch(v(r.pre), KEEPMEast=*us jit=declined ratio=n/a result=3)
+      )=
   {
     @log smoke=TC004: astbench preserves preceding output. Succeeded.;
     @trig me/tr.done
