@@ -858,6 +858,30 @@ bool atr_pget_info(dbref, int, dbref *, int *);
 void atr_free(dbref);
 bool check_zone_handler(dbref player, dbref thing, bool bPlayerCheck);
 #define check_zone(player, thing) check_zone_handler(player, thing, false)
+
+// TinyMULL (issue #3): read-only, bounded native Zone ancestry. The optional
+// predicate imposes a stricter zone type policy without changing legacy zones.
+constexpr int MULL_MAX_ZONE_ANCESTORS = 32;
+enum class MullZonePathStatus
+{
+    Ok,
+    InvalidSubject,
+    GoingSubject,
+    InvalidReference,
+    GoingReference,
+    InvalidType,
+    Cycle,
+    DepthLimit
+};
+struct MullZonePath
+{
+    MullZonePathStatus status;
+    dbref terminal;
+    int count;
+    dbref ancestors[MULL_MAX_ZONE_ANCESTORS];
+};
+MullZonePath mull_zone_ancestry(dbref subject,
+                               bool (*accept_zone)(dbref) = nullptr);
 void ReleaseAllResources(dbref obj);
 bool fwdlist_ck(dbref player, dbref thing, int anum, UTF8 *atext);
 
