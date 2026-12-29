@@ -45,24 +45,27 @@ run() {
 
 # First process creates and persists actual native objects. Keep explicit
 # markers, not just a successful process exit (softcode errors can be nonfatal).
+# The &attribute command stores raw softcode, so evaluate with think/setq and
+# attrib_set instead. This is the same proven pattern as mull_region_fn.mux.
 cat > setup.in <<'MUX'
 @pcreate RegionOwner=pass
 @pcreate RegionMortal=pass
-&mull_owner me=[num(*RegionOwner)]
-&mull_mortal me=[num(*RegionMortal)]
+think [setq(0,num(*RegionOwner))][attrib_set(#1/mull_owner,%q0)]
+think [setq(0,num(*RegionMortal))][attrib_set(#1/mull_mortal,%q0)]
 @set [v(mull_owner)]=WIZARD
-&mull_root me=[create(RegionRoot,10)]
-&mull_child me=[create(RegionChild,10)]
-&mull_room me=[create(RegionRoom,10,r)]
-&mull_probe me=[create(RegionProbe,10)]
+think [setq(0,create(RegionRoot,10))][attrib_set(#1/mull_root,%q0)]
+think [setq(0,create(RegionChild,10))][attrib_set(#1/mull_child,%q0)]
+think [setq(0,create(RegionRoom,10,r))][attrib_set(#1/mull_room,%q0)]
+think [setq(0,create(RegionProbe,10))][attrib_set(#1/mull_probe,%q0)]
 @chown [v(mull_root)]=RegionOwner
 @chown [v(mull_room)]=RegionOwner
 @set [v(mull_root)]=REGION
 @set [v(mull_child)]=REGION
 @chzone [v(mull_child)]=[v(mull_root)]
 @chzone [v(mull_room)]=[v(mull_child)]
-&mull_priorloc me=[loc(v(mull_probe))]
-&mull_priorspawn me=[config(player_starting_room)]
+think [setq(0,loc(v(mull_probe)))][attrib_set(#1/mull_priorloc,%q0)]
+think [setq(0,config(player_starting_room))][attrib_set(#1/mull_priorspawn,%q0)]
+think MULL_REGION_FIXTURE:[isdbref(v(mull_owner))][isdbref(v(mull_mortal))][isdbref(v(mull_root))][isdbref(v(mull_child))][isdbref(v(mull_room))][isdbref(v(mull_probe))][hasflag(v(mull_root),REGION)][hasflag(v(mull_child),REGION)][strmatch(zone(v(mull_child)),v(mull_root))][strmatch(zone(v(mull_room)),v(mull_child))][strmatch(owner(v(mull_root)),v(mull_owner))][strmatch(owner(v(mull_room)),v(mull_owner))]
 @set [v(mull_owner)]=!WIZARD
 @set [v(mull_owner)]=GOING
 @toad/no_chown [v(mull_owner)]
@@ -81,6 +84,7 @@ MUX
 
 run < setup.in > setup.log 2>&1
 tr -d '\r' < setup.log > setup.normalized
+grep -Fxq 'MULL_REGION_FIXTURE:111111111111' setup.normalized
 grep -Fxq 'MULL_REGION_GUARDS:111111111111' setup.normalized
 grep -Fxq 'MULL_REGION_TRANSFER:1111111111' setup.normalized
 grep -Fq 'Cannot demote a Wizard who owns REGION metadata.' setup.log
