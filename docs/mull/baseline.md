@@ -85,7 +85,9 @@ The upstream root [LICENSE](../../LICENSE) describes Artistic License 1.0 and th
 
 | Configuration | Build | Smoke | Full test |
 | --- | --- | --- | --- |
-| Interpreter / no stubslave | Not run | Not run | Not run |
-| JIT / no stubslave | Not run | Not run | Not run |
+| Interpreter / no stubslave | First attempt failed before compilation | Not run | Not run |
+| JIT / no stubslave | First attempt failed before compilation | Not run | Not run |
+
+[CI run 1](https://github.com/RallyX26/tinymull/actions/runs/52548562735) reached configure successfully in both lanes, then failed during automatic regeneration (`lib/Makefile.am:47` and `modules/engine/Makefile.am:53`: `endif without if`). Git checkouts do not preserve dependency modification-time order, so Make attempted to regenerate committed autotools files; raw GNU make `ifneq` conditionals in upstream inputs were rejected by Automake. The baseline runner now normalizes only the timestamps of the checked-in generated artifacts to use them as shipped. It changes no generated content, skips no actual build/test target and does not repair the upstream generator inputs. Regenerate and review actual generator-input changes separately per upstream guidance. This workaround remains to be verified by the next run.
 
 Initial remote clone in the development environment failed HTTPS certificate validation; source was inspected through the authorized GitHub connector instead. No TLS validation bypass was used. M0 remains open until a clean build and actual test results are recorded.

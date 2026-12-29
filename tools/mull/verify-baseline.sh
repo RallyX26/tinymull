@@ -25,6 +25,20 @@ if [[ -e mux/Makefile || -e mux/config.status ]]; then
     exit 2
 fi
 
+# Git checkout does not preserve the generation order of autotools/Ragel
+# source and output mtimes. The committed generated artifacts are the
+# baseline, not files to regenerate on a runner with a different toolchain.
+# This specifically avoids incidental regeneration of the upstream 2.14
+# Makefile.am files, which currently fails in automake on raw make ifneq.
+# Touching does not change their tracked contents. Changes to generator
+# inputs still require regeneration and review under upstream guidelines.
+touch mux/aclocal.m4
+touch mux/configure
+git ls-files -z 'mux/*Makefile.in' 'mux/*autoconf.h.in' | xargs -0 touch
+touch mux/lib/color_ops.c mux/lib/date_scan.cpp \
+      mux/modules/engine/art_scan.cpp mux/modules/engine/ast_scan.cpp \
+      mux/muxescape/muxescape.cpp
+
 echo "Revision: $(git rev-parse HEAD)"
 echo "Build lane: $1 / test mode: $2"
 echo "Compiler: $(c++ --version | head -n 1)"
