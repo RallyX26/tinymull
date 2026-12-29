@@ -52,6 +52,16 @@ The smoke harness must dispatch every expected test and report zero failures and
 
 Follow [AGENTS.md](../../AGENTS.md), [CONTRIBUTING.md](../../CONTRIBUTING.md) and [generated-files.md](../generated-files.md). In particular, never hand-edit generated files or build only from `mux/src` as a substitute for the 2.14 install.
 
+The CI entry point is `tools/mull/verify-baseline.sh`. In a disposable fresh checkout, use:
+
+```sh
+bash tools/mull/verify-baseline.sh interpreter smoke
+# In a separate fresh checkout:
+bash tools/mull/verify-baseline.sh jit full
+```
+
+The proposed GitHub Actions workflow runs the full test target in both lanes and uploads build and suite logs. Workflow execution must be enabled and observed before this is considered validated.
+
 ## Candidate seams
 
 Source paths and documentation identified at the pinned commit; validate call paths and invariants with a checkout before changing core behavior.
