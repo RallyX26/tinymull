@@ -1,0 +1,191 @@
+#
+# mull_topology_fn.mux - Native read-only topology projection.
+#
+@create test_mull_topology_fn
+-
+@set test_mull_topology_fn=INHERIT QUIET
+-
+think [setq(0,create(MullTopo_Region,10))][attrib_set(test_mull_topology_fn/region,%q0)]
+-
+think [setq(0,create(MullTopo_Structure,10))][attrib_set(test_mull_topology_fn/structure,%q0)]
+-
+think [setq(0,create(MullTopo_Room_A,10,r))][attrib_set(test_mull_topology_fn/room_a,%q0)]
+-
+think [setq(0,create(MullTopo_Room_B,10,r))][attrib_set(test_mull_topology_fn/room_b,%q0)]
+-
+@chzone [get(test_mull_topology_fn/structure)]=[get(test_mull_topology_fn/region)]
+-
+@chzone [get(test_mull_topology_fn/room_a)]=[get(test_mull_topology_fn/structure)]
+-
+@chzone [get(test_mull_topology_fn/room_b)]=[get(test_mull_topology_fn/region)]
+-
+think [attrib_set(test_mull_topology_fn/saved_loc,loc(me))]
+-
+@tel me=[get(test_mull_topology_fn/room_a)]
+-
+@open mulltopo_ab=[get(test_mull_topology_fn/room_b)]
+-
+think [attrib_set(test_mull_topology_fn/exit_ab,lastcreate(me,e))]
+-
+@open mulltopo_unlinked
+-
+think [attrib_set(test_mull_topology_fn/exit_unlinked,lastcreate(me,e))]
+-
+@open mulltopo_home=home
+-
+think [attrib_set(test_mull_topology_fn/exit_home,lastcreate(me,e))]
+-
+@tel me=[get(test_mull_topology_fn/room_b)]
+-
+@open mulltopo_ba=[get(test_mull_topology_fn/room_a)]
+-
+think [attrib_set(test_mull_topology_fn/exit_ba,lastcreate(me,e))]
+-
+@tel me=[get(test_mull_topology_fn/saved_loc)]
+-
+@pcreate MullTopologyMortal=pass
+-
+@set MullTopologyMortal=QUIET
+-
+&run_mull_probe MullTopologyMortal=
+  &mull_probe me=[mulltopology(0,1)];
+  @notify me
+-
+# Test helpers: select exactly one dbref slot and retrieve a record field
+# without literal JSON path brackets (which are MUX evaluation syntax).
+&tr.page test_mull_topology_fn=
+  [mulltopology(mid(%0,1,20),1)]
+-
+&tr.field test_mull_topology_fn=
+  [json_query(%0,get,strcat($.records,chr(91),0,chr(93),.,%1))]
+-
+# Run this suite as a chain rather than dispatching its cases concurrently.
+# Each case has a distinct verdict and the next case only runs after it.
+&tr.tc000 test_mull_topology_fn=
+  @log smoke=Beginning MULL topology read tests.;
+  @trig me/tr.room
+-
+# Check the exported timestamp with the engine's own native OBJID validator.
+# Unlike a string comparison after objid(), this checks that the returned
+# dbref:created pair actually resolves. Also test a wrong timestamp.
+&tr.room test_mull_topology_fn=
+  &room_page me=[u(me/tr.page,v(room_a))];
+  @if strmatch(
+        setr(0,
+          [isjson(v(room_page),object)]
+          [eq(json_query(v(room_page),get,$.schema),1)]
+          [eq(json_query(v(room_page),size,$.records),1)]
+          [strmatch(u(me/tr.field,v(room_page),id.kind),room)]
+          [eq(u(me/tr.field,v(room_page),id.dbref),mid(v(room_a),1,20))]
+          [isobjid(strcat(v(room_a),:,u(me/tr.field,v(room_page),id.created)))]
+          [not(isobjid(strcat(v(room_a),:,add(u(me/tr.field,v(room_page),id.created),1))))]
+          [eq(u(me/tr.field,v(room_page),zone.dbref),mid(v(structure),1,20))]
+          [eq(u(me/tr.field,v(room_page),zone_parent.dbref),mid(v(region),1,20))]
+          [eq(json_query(v(room_page),get,$.next),add(mid(v(room_a),1,20),1))]
+        ),1111111111
+      )=
+  {
+    @log smoke=TC001: topology room identity and nested zone references. Succeeded.;
+    @trig me/tr.exits
+  },
+  {
+    @log smoke=TC001: topology room identity and nested zone references. Failed (checks=%q0 expected=1111111111 page=[v(room_page)]).;
+    @trig me/tr.exits
+  }
+-
+&tr.exits test_mull_topology_fn=
+  &ab_page me=[u(me/tr.page,v(exit_ab))];
+  &ba_page me=[u(me/tr.page,v(exit_ba))];
+  @if strmatch(
+        setr(0,
+          [isjson(v(ab_page),object)]
+          [isjson(v(ba_page),object)]
+          [strmatch(u(me/tr.field,v(ab_page),id.kind),exit)]
+          [eq(u(me/tr.field,v(ab_page),source.dbref),mid(v(room_a),1,20))]
+          [eq(u(me/tr.field,v(ab_page),destination.dbref),mid(v(room_b),1,20))]
+          [eq(u(me/tr.field,v(ba_page),source.dbref),mid(v(room_b),1,20))]
+          [eq(u(me/tr.field,v(ba_page),destination.dbref),mid(v(room_a),1,20))]
+          [strmatch(u(me/tr.field,v(ab_page),destination.state),live)]
+        ),11111111
+      )=
+  {
+    @log smoke=TC002: directed native exit endpoints. Succeeded.;
+    @trig me/tr.special
+  },
+  {
+    @log smoke=TC002: directed native exit endpoints. Failed (checks=%q0 expected=11111111 ab=[v(ab_page)] ba=[v(ba_page)]).;
+    @trig me/tr.special
+  }
+-
+&tr.special test_mull_topology_fn=
+  &unlinked_page me=[u(me/tr.page,v(exit_unlinked))];
+  &home_page me=[u(me/tr.page,v(exit_home))];
+  @if strmatch(
+        setr(0,
+          [strmatch(u(me/tr.field,v(unlinked_page),destination.state),unlinked)]
+          [eq(u(me/tr.field,v(unlinked_page),destination.dbref),-1)]
+          [strmatch(u(me/tr.field,v(home_page),destination.state),home)]
+          [eq(u(me/tr.field,v(home_page),destination.dbref),-3)]
+        ),1111
+      )=
+  {
+    @log smoke=TC003: distinguish unlinked and HOME destinations. Succeeded.;
+    @trig me/tr.bounds
+  },
+  {
+    @log smoke=TC003: distinguish unlinked and HOME destinations. Failed (checks=%q0 expected=1111 unlinked=[v(unlinked_page)] home=[v(home_page)]).;
+    @trig me/tr.bounds
+  }
+-
+&tr.bounds test_mull_topology_fn=
+  &tail_page me=[mulltopology(json_query(mulltopology(0,1),get,$.db_top),1)];
+  &nonroom_page me=[u(me/tr.page,v(structure))];
+  @if cand(
+        isjson(mulltopology(0,32),object),
+        strmatch(mulltopology(-1,1),#-1 INVALID TOPOLOGY PAGE),
+        strmatch(mulltopology(0,0),#-1 INVALID TOPOLOGY PAGE),
+        strmatch(mulltopology(0,33),#-1 INVALID TOPOLOGY PAGE),
+        strmatch(mulltopology(bogus,1),#-1 INVALID TOPOLOGY PAGE),
+        strmatch(mulltopology(999999999999999999999999,1),#-1 INVALID TOPOLOGY PAGE),
+        eq(json_query(v(tail_page),size,$.records),0),
+        strmatch(json_query(v(tail_page),type,$.next),null),
+        eq(json_query(v(tail_page),get,$.cursor),json_query(v(tail_page),get,$.db_top)),
+        eq(json_query(v(nonroom_page),size,$.records),0),
+        eq(json_query(v(nonroom_page),get,$.next),add(mid(v(structure),1,20),1))
+      )=
+  {
+    @log smoke=TC004: strict page bounds and progress through skipped slots. Succeeded.;
+    @trig me/tr.probe
+  },
+  {
+    @log smoke=TC004: strict page bounds and progress through skipped slots. Failed (tail=[v(tail_page)] other=[v(nonroom_page)]).;
+    @trig me/tr.probe
+  }
+-
+&tr.probe test_mull_topology_fn=
+  @wait MullTopologyMortal=
+  {
+    @trig me/tr.probe_done
+  };
+  @force MullTopologyMortal=@trig me/run_mull_probe
+-
+&tr.probe_done test_mull_topology_fn=
+  @if strmatch(get(MullTopologyMortal/mull_probe),#-1 PERMISSION DENIED)=
+  {
+    @log smoke=TC005: mortal topology query denied. Succeeded.;
+    @trig me/tr.done
+  },
+  {
+    @log smoke=TC005: mortal topology query denied. Failed ([get(MullTopologyMortal/mull_probe)]).;
+    @trig me/tr.done
+  }
+-
+&tr.done test_mull_topology_fn=
+  @log smoke=End MULL topology read tests.;
+  @notify smoke
+-
+drop test_mull_topology_fn
+-
+#
+# End of Test Cases
+#

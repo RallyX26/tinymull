@@ -18,9 +18,9 @@ Milestones are ordered engineering gates, not promises of specific dates.
 
 - [x] Locate the fork and pin the exact upstream commit.
 - [x] Record product doctrine and candidate native integration seams.
-- [ ] Establish Linux CI and inspect its results.
-- [ ] Record complete build, smoke and regression results.
-- [ ] Decide the smallest M1 integration slice after runtime verification.
+- [x] Establish Linux CI and inspect its results.
+- [x] Record complete build, smoke and regression results.
+- [x] Decide the smallest M1 integration slice after runtime verification: [native topology read probe](topology-read.md) (issue #5).
 - [ ] Establish incremental rebranding and migration plan; preserve original notices.
 
 ## Initial vertical slice
@@ -31,4 +31,4 @@ Start with a small test world served by the real engine and a deterministic Dire
 
 Keep changes narrow, use topic branches and reviewable PRs, and link design records to implementation. Keep upstream synchronization explicit. Changes to engine behavior need targeted tests and a recorded smoke result; don't rename everything or modify generated sources just to establish the fork.
 
-Issues may need to be enabled on the GitHub fork before the backlog can be maintained as individual issues.
+Issues are enabled; the repository backlog is authoritative.
