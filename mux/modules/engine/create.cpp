@@ -1215,6 +1215,12 @@ void do_destroy(const dbref executor, const dbref caller, dbref enactor, const i
         return;
     }
 
+    if (isPlayer(thing) && mull_region_owner_has_regions(thing))
+    {
+        notify_quiet(executor, T("Transfer REGION ownership before destroying this player."));
+        return;
+    }
+
     // Check SAFE and DESTROY_OK flags.
     //
     if (  Safe(thing, executor)

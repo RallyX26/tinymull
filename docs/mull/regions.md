@@ -1,6 +1,6 @@
 # TinyMULL M1.2b: Native REGION objects
 
-Status: draft implementation, issue #3. Full engine CI and mutation audit required before merge.
+Status: draft implementation, issue #3. Initial full engine CI passed in both configurations; hardening and dedicated SQLite restart regression pending CI.
 
 ## Model
 
@@ -26,8 +26,8 @@ Use @examine and mullzonepath to inspect metadata. The region Thing itself can b
 - REGION registration, promotion, demotion and spatial @chzone are Wizard-only. Promotion requires an empty, unzoned, Wizard-owned Thing with no zone members or incoming physical home/exit links. Demotion requires detaching all members and the parent. A flagged region cannot be destroyed or marked GOING until demoted.
 - Assignment rejects cycles, invalid/GOING parents, legacy intermediates, non-room/non-region members and depth overflow. Reparenting checks descendants, not just the proposed new parent. Scan-based validation is acceptable for rare admin operations, not player movement or topology reads.
 - Spatial membership grants no Enter-lock delegated authority or ambient zone commands. Existing legacy zones without REGION involvement retain native behavior.
-- Native cloning/default flags cannot silently create a REGION; generic stripped flags preserve explicit REGION. A direct Wizard bit reset is refused while the player owns REGION metadata. Direct chown on a flagged Thing is refused; bulk chown preserves membership and routes REGION ownership to GOD if the destination is mortal.
-- Physical exit sources/destinations, homes, teleportation, entry and low-level movement paths refuse REGION targets. Guest and autozone paths cannot assign a player or Thing to a REGION.
+- Native cloning/default flags cannot silently create a REGION; generic stripped flags preserve explicit REGION. A direct Wizard bit reset is refused while the player owns REGION metadata. Direct chown on a flagged Thing is refused; bulk chown preserves membership and routes REGION ownership to GOD if the destination is not an eligible live Wizard. Owners must transfer or dismantle their REGIONs before being toaded, marked GOING or destroyed. Bulk flags, native COM flag mutations, guest prototype copying and GOD @fixdb structural changes cannot bypass these guards. Guest reset/removal protects owners of REGION metadata.
+- Physical exit sources/destinations, homes, teleportation, entry and low-level movement paths refuse REGION targets. Guest and autozone paths cannot assign a player or Thing to a REGION. A REGION cannot be configured as the starting room/home, default home, master room or guest template at boot or by a runtime config update.
 - Startup validates native persisted metadata before ordinary reference repair and fails closed on a discovered invalid spatial tree, reporting the first offending dbref. It does not silently rewrite the tree. Ordinary pending destruction of non-region objects is ignored by this check.
 
 ## Native representation
@@ -40,4 +40,4 @@ Schema 1 topology and ancestry live-reference objects now include the additive b
 
 The new five-case native fixture covers persisted membership, invalid transitions and legacy separation, descendant depth, movement/deletion/clone protection and a mortal ownership/delegation probe. Local isolated compilation of the actual helpers with mocked native accessors verified promotion, type/permission checks, cycle and depth rejection, bad owner/physical location detection and pending room destruction. The fixture was processed by the native unformat tool. Neither is a substitute for a full JIT/interpreter integration run.
 
-Before declaring M1.2b complete, verify all five individual case verdicts in both CI configurations, inspect other paths that strip wizard ownership or alter raw flags/refs (including player demotion, toad/no-chown and import paths), and test warm SQLite restart in addition to flatfile bootstrap. No production migration, LLM interaction, NPC territorial policy, durable IDs or map editor is implemented here.
+Initial full CI (run 52602822964) produced 1,699 passing JIT smoke cases and 1,675 passing interpreter smoke cases, with zero failures; all five REGION verdicts passed in both artifacts. The follow-up audit extends protection to raw flag writes, ownership removal, guest templates and configured destinations. The additional CI script creates a dedicated SQLite world, asserts the protected mutations and ownership transfer, shuts down and checks a real warm start, and deliberately corrupts only the disposable SQLite database to verify startup rejects an invalid REGION cycle without auto-repair. This new regression must pass in both CI lanes before merge. External tools that write raw database files remain outside the runtime policy; startup validation is the boundary, not a migration or general database integrity guarantee. No production migration, LLM interaction, NPC territorial policy, durable IDs or map editor is implemented here.

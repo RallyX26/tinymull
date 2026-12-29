@@ -394,7 +394,7 @@ int chown_all(dbref from_player, dbref to_player, dbref acting_player, int key)
                     // Preserve spatial metadata when an owner is removed or
                     // bulk-chowned. REGIONs may not become mortal-owned.
                     quota_out += mudconf.thing_quota;
-                    if (mull_is_region(i) && !Wizard(to_player))
+                    if (mull_is_region(i) && !mull_region_owner_eligible(to_player))
                     {
                         s_Owner(i, GOD);
                         add_quota(GOD, -mudconf.thing_quota);

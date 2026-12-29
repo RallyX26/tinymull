@@ -29,16 +29,11 @@ static bool fh_any(dbref target, dbref player, FLAG flag, int fflags, bool reset
 
     // A Wizard who owns REGION metadata must transfer or dismantle it
     // before demotion. Otherwise the next startup would reject the DB.
-    if (reset && flag == WIZARD && fflags == FLAG_WORD1 && isPlayer(target))
+    if (reset && flag == WIZARD && fflags == FLAG_WORD1 &&
+        isPlayer(target) && mull_region_owner_has_regions(target))
     {
-        for (dbref i = 0; i < mudstate.db_top; ++i)
-        {
-            if (mull_is_region(i) && Owner(i) == target)
-            {
-                notify(player, T("Cannot demote a Wizard who owns REGION metadata."));
-                return false;
-            }
-        }
+        notify(player, T("Cannot demote a Wizard who owns REGION metadata."));
+        return false;
     }
 
     // Otherwise we can go do it.
@@ -225,7 +220,9 @@ static bool fh_going_bit(dbref target, dbref player, FLAG flag, int fflags, bool
     }
 
     // A REGION must be explicitly detached and demoted first.
-    if (!reset && mull_is_region(target))
+    if (!reset && (mull_is_region(target) ||
+                   (isPlayer(target) && (Flags(target) & WIZARD) &&
+                    mull_region_owner_has_regions(target))))
     {
         return false;
     }

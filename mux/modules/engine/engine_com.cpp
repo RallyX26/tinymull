@@ -1143,6 +1143,10 @@ MUX_RESULT CObjectInfo::SetFlags(dbref obj, int word, unsigned int flags)
     {
         return MUX_E_INVALIDARG;
     }
+    if (!mull_region_raw_flags_allowed(obj, word, flags))
+    {
+        return MUX_E_INVALIDARG;
+    }
     s_Flags(obj, word, flags);
     return MUX_S_OK;
 }

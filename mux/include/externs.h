@@ -885,6 +885,9 @@ MullZonePath mull_zone_ancestry(dbref subject,
 
 // TinyMULL REGION lifecycle and native @chzone preflight (issue #3).
 bool mull_is_region(dbref obj);
+bool mull_region_owner_eligible(dbref obj);
+bool mull_region_owner_has_regions(dbref obj);
+bool mull_region_raw_flags_allowed(dbref obj, int word, FLAG flags);
 bool mull_region_flag_change_allowed(dbref target, dbref executor, bool reset);
 bool mull_region_rezone_allowed(dbref subject, dbref zone, dbref executor);
 dbref mull_region_world_error();

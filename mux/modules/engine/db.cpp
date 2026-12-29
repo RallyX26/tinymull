@@ -1105,6 +1105,16 @@ void do_fixdb
         break;
     }
 
+    // @fixdb is intentionally a low-level GOD repair command, but do
+    // not use it to bypass normal REGION ownership and physical boundaries.
+    if ((key == FIXDB_OWNER && mull_is_region(thing)) ||
+        ((key == FIXDB_LOC || key == FIXDB_CON || key == FIXDB_EXITS ||
+          key == FIXDB_NEXT) && (mull_is_region(thing) || mull_is_region(res))))
+    {
+        notify_quiet(executor, T("Raw REGION changes are not permitted."));
+        return;
+    }
+
     UTF8 *pValidName;
     switch (key)
     {
@@ -3439,6 +3449,53 @@ bool mull_is_region(dbref obj)
     return Good_obj(obj) && (Flags3(obj) & MULL_REGION) != 0;
 }
 
+// Use real Wizard ownership, not inherited permissions, and never an
+// owner pending destruction. These checks are also safe before db repair.
+bool mull_region_owner_eligible(dbref obj)
+{
+    return Good_owner(obj) && !Going(obj) && (Flags(obj) & WIZARD);
+}
+
+bool mull_region_owner_has_regions(dbref obj)
+{
+    for (dbref i = 0; i < mudstate.db_top; ++i)
+    {
+        if (mull_is_region(i) && Owner(i) == obj)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Generic module and bulk flag writes cannot impersonate the dedicated
+// REGION handler or invalidate a region's owner. Keep the scan off the
+// ordinary flag hot path: only a destructive change on a Wizard player
+// needs to check ownership.
+bool mull_region_raw_flags_allowed(dbref obj, int word, FLAG flags)
+{
+    if (word == FLAG_WORD3 &&
+        ((Flags3(obj) ^ flags) & MULL_REGION))
+    {
+        return false;
+    }
+    if (word == FLAG_WORD1)
+    {
+        const FLAG changed = Flags(obj) ^ flags;
+        if (mull_is_region(obj) && (changed & (TYPE_MASK | GOING)))
+        {
+            return false;
+        }
+        if (isPlayer(obj) && (Flags(obj) & WIZARD) &&
+            ((changed & TYPE_MASK) || !(flags & WIZARD) ||
+             (flags & GOING)) && mull_region_owner_has_regions(obj))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool mull_live_region(dbref obj)
 {
     return mull_is_region(obj) && isThing(obj) && !Going(obj);
@@ -3476,9 +3533,10 @@ bool mull_region_flag_change_allowed(dbref target, dbref executor, bool reset)
     }
     if (!reset)
     {
-        if (!Good_owner(Owner(target)) || !(Flags(Owner(target)) & WIZARD) ||
+        if (!mull_region_owner_eligible(Owner(target)) ||
             target == mudconf.start_room || target == mudconf.start_home ||
-            target == mudconf.default_home || target == mudconf.master_room)
+            target == mudconf.default_home || target == mudconf.master_room ||
+            target == mudconf.guest_char)
         {
             return false;
         }
@@ -3594,6 +3652,15 @@ bool mull_region_rezone_allowed(dbref subject, dbref zone, dbref executor)
 // silently reinterpret an invalid REGION tree. No writes or lock evaluation.
 dbref mull_region_world_error()
 {
+    const dbref configured[] = {mudconf.start_room, mudconf.start_home,
+        mudconf.default_home, mudconf.master_room, mudconf.guest_char};
+    for (dbref obj : configured)
+    {
+        if (mull_is_region(obj))
+        {
+            return obj;
+        }
+    }
     for (dbref i = 0; i < mudstate.db_top; ++i)
     {
         if (!Good_obj(i))
@@ -3609,7 +3676,7 @@ dbref mull_region_world_error()
         }
         if (flagged &&
             (!mull_live_region(i) || Contents(i) != NOTHING ||
-             Exits(i) != NOTHING || !Good_owner(Owner(i)) || !(Flags(Owner(i)) & WIZARD)))
+             Exits(i) != NOTHING || !mull_region_owner_eligible(Owner(i))))
         {
             return i;
         }

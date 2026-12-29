@@ -855,8 +855,6 @@ static CF_HAND(cf_dbref)
 {
     UNUSED_PARAMETER(pExtra);
     UNUSED_PARAMETER(nExtra);
-    UNUSED_PARAMETER(player);
-    UNUSED_PARAMETER(cmd);
 
     UTF8 *p = str;
     while (mux_isspace(*p))
@@ -870,7 +868,18 @@ static CF_HAND(cf_dbref)
 
     // Copy the numeric value to the parameter.
     //
-    *vp = mux_atoi64(p);
+    const dbref proposed = static_cast<dbref>(mux_atoi64(p));
+    // The boot-time parse happens before db[] is populated; the startup
+    // REGION validator checks configuration references once loaded.
+    if (!mudstate.bReadingConfiguration &&
+        (vp == &mudconf.start_room || vp == &mudconf.start_home ||
+         vp == &mudconf.default_home || vp == &mudconf.master_room ||
+         vp == &mudconf.guest_char) && mull_is_region(proposed))
+    {
+        cf_log_syntax(player, cmd, T("A REGION is not a physical game location or guest template."));
+        return -1;
+    }
+    *vp = proposed;
 
     // guest_char_num and player_starting_room are both in the driver basket
     // and read live (the guest-login gate and where a newly created player is

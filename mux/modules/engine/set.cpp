@@ -862,7 +862,10 @@ void SetClearFlags
         {
             newval = (newval & ~MULL_REGION) | (Flags3(thing) & MULL_REGION);
         }
-        s_Flags(thing, j, newval);
+        if (mull_region_raw_flags_allowed(thing, j, newval))
+        {
+            s_Flags(thing, j, newval);
+        }
     }
 }
 
