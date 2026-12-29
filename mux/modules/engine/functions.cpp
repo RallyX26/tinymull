@@ -16,6 +16,7 @@
 #include "mux_table.h"
 
 
+#include <string>
 #include <memory>
 #include <unordered_map>
 
@@ -4091,6 +4092,184 @@ static FUNCTION(fun_objid)
     {
         safe_tprintf_str(buff, bufc, T("#%d"), thing);
     }
+}
+
+
+// TinyMULL change (2026-12-29), issue #5: bounded Wizard-only projection of
+// the native object graph. Read-only proof of the topology boundary; no
+// object names, arbitrary attrs, lock text, contents, or mutations exposed.
+
+static bool mull_parse_uint(const UTF8 *text, int maximum, int &value)
+{
+    value = 0;
+    if (maximum < 0 || *text == '\0')
+    {
+        return false;
+    }
+    for (; *text != '\0'; ++text)
+    {
+        if (*text < '0' || *text > '9')
+        {
+            return false;
+        }
+        int digit = *text - '0';
+        if (value > maximum / 10 ||
+            (value == maximum / 10 && digit > maximum % 10))
+        {
+            return false;
+        }
+        value = value * 10 + digit;
+    }
+    return true;
+}
+
+static const char *mull_object_kind(dbref obj)
+{
+    switch (Typeof(obj))
+    {
+    case TYPE_ROOM:   return "room";
+    case TYPE_EXIT:   return "exit";
+    case TYPE_THING:  return "thing";
+    case TYPE_PLAYER: return "player";
+    default:          return "other";
+    }
+}
+
+// Native creation time is an identity hint, not a permanent MULL ID:
+// old/imported objects may have no timestamp, and a recycled dbref can
+// be reused within the same timestamp resolution.
+static void mull_append_ref(std::string &out, dbref obj,
+                            bool destination = false)
+{
+    out += "{\"dbref\":";
+    out += std::to_string(obj);
+    out += ",\"state\":\"";
+
+    if (NOTHING == obj)
+    {
+        out += destination ? "unlinked" : "none";
+    }
+    else if (HOME == obj)
+    {
+        out += "home";
+    }
+    else if (!Good_obj(obj))
+    {
+        out += "invalid";
+    }
+    else if (Going(obj))
+    {
+        out += "going";
+    }
+    else
+    {
+        out += "live\",\"kind\":\"";
+        out += mull_object_kind(obj);
+        out += "\",\"created\":";
+        int64_t created = creation_seconds(obj);
+        if (0 == created)
+        {
+            out += "null";
+        }
+        else
+        {
+            out += std::to_string(created);
+        }
+        out += "}";
+        return;
+    }
+    out += "\"}";
+}
+
+static FUNCTION(fun_mulltopology)
+{
+    UNUSED_PARAMETER(fp);
+    UNUSED_PARAMETER(caller);
+    UNUSED_PARAMETER(enactor);
+    UNUSED_PARAMETER(eval);
+    UNUSED_PARAMETER(nfargs);
+    UNUSED_PARAMETER(cargs);
+    UNUSED_PARAMETER(ncargs);
+
+    // Defense in depth: this is not a player-visible mapping function.
+    if (!Good_obj(executor) || !Wizard(executor))
+    {
+        safe_noperm(buff, bufc);
+        return;
+    }
+
+    constexpr int kMaxSlots = 32;
+    const int dbTop = mudstate.db_top;
+    int cursor, limit;
+    if (!mull_parse_uint(fargs[0], dbTop, cursor) ||
+        !mull_parse_uint(fargs[1], kMaxSlots, limit) || 0 == limit)
+    {
+        safe_str(S_("#-1 INVALID TOPOLOGY PAGE"), buff, bufc);
+        return;
+    }
+
+    // Bound scanned slots, not returned records, including sparse slots.
+    const int remainingSlots = dbTop - cursor;
+    const int end = cursor + (remainingSlots < limit ? remainingSlots : limit);
+
+    std::string page = "{\"schema\":1,\"cursor\":";
+    page += std::to_string(cursor);
+    page += ",\"next\":";
+    page += end < dbTop ? std::to_string(end) : "null";
+    page += ",\"db_top\":";
+    page += std::to_string(dbTop);
+    page += ",\"records\":[";
+
+    bool first = true;
+    for (dbref obj = cursor; obj < end; ++obj)
+    {
+        if (!Good_obj(obj) || Going(obj) ||
+            (!isRoom(obj) && !isExit(obj)))
+        {
+            continue;
+        }
+        if (!first)
+        {
+            page += ",";
+        }
+        first = false;
+        page += "{\"id\":";
+        mull_append_ref(page, obj);
+
+        const dbref zone = Zone(obj);
+        page += ",\"zone\":";
+        mull_append_ref(page, zone);
+        page += ",\"zone_parent\":";
+        if (Good_obj(zone) && !Going(zone))
+        {
+            mull_append_ref(page, Zone(zone));
+        }
+        else
+        {
+            page += "null";
+        }
+
+        if (isExit(obj))
+        {
+            // Native Exits(exit) is the source; Location(exit) is the
+            // destination. Room Location is not regional containment.
+            page += ",\"source\":";
+            mull_append_ref(page, Exits(obj));
+            page += ",\"destination\":";
+            mull_append_ref(page, Location(obj), true);
+        }
+        page += "}";
+    }
+    page += "]}";
+
+    // Never emit half a JSON page into an already partially used LBUF.
+    const size_t avail = LBUF_SIZE - (*bufc - buff) - 1;
+    if (page.size() > avail)
+    {
+        safe_str(S_("#-1 TOPOLOGY OUTPUT LIMIT"), buff, bufc);
+        return;
+    }
+    safe_str(reinterpret_cast<const UTF8 *>(page.c_str()), buff, bufc);
 }
 
 static void internalPlayerFind
@@ -15902,6 +16081,7 @@ static FUN builtin_function_list[] =
     {T("MOTD"),        fun_motd,       MAX_ARG, 0,       0,         0, CA_PUBLIC},
     {T("MTIME"),       fun_mtime,      MAX_ARG, 0,       1,         0, CA_PUBLIC},
     {T("MUDNAME"),     fun_mudname,    MAX_ARG, 0,       0,         0, CA_PUBLIC},
+    {T("MULLTOPOLOGY"), fun_mulltopology, MAX_ARG, 2,       2,         0, CA_WIZARD},
     {T("MUL"),         fun_mul,        MAX_ARG, 1, MAX_ARG,         0, CA_PUBLIC},
     {T("MUNGE"),       fun_munge,      MAX_ARG, 3,       4,         0, CA_PUBLIC},
     {T("NAME"),        fun_name,       MAX_ARG, 1,       2,         0, CA_PUBLIC},

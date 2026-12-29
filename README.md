@@ -8,11 +8,12 @@ The LLM has creative authority within its permissions; the game engine has autho
 
 ## Project status
 
-Milestone M0: upstream baseline and development infrastructure. This repository is derived from TinyMUX 2.14 alpha and is **not ready for production deployment**. No TinyMULL gameplay extensions are implemented yet.
+Milestone M1: native world integration. The [M0 baseline](docs/mull/baseline.md) passed both tested CI lanes. This repository is derived from TinyMUX 2.14 alpha and is **not ready for production deployment**. No TinyMULL gameplay extensions are implemented yet.
 
 - [Vision and product requirements](docs/mull/vision.md)
 - [Technical baseline and development procedure](docs/mull/baseline.md)
 - [Development roadmap](docs/mull/roadmap.md)
+- [Native topology read probe](docs/mull/topology-read.md)
 - [Architecture decision record 0001](docs/mull/adr/0001-engine-authority.md)
 - [Upstream contribution guidelines](AGENTS.md)
 
