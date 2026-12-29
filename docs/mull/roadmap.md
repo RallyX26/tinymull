@@ -1,0 +1,34 @@
+# TinyMULL roadmap
+
+Milestones are ordered engineering gates, not promises of specific dates.
+
+| Milestone | Deliverable | Exit criteria |
+| --- | --- | --- |
+| M0 | Build baseline, repository infrastructure, architectural doctrine | Reproducible documented build, smoke and regression results with configuration and failure details; unchanged upstream core; upstream attribution retained. |
+| M1 | Minimal authoritative MULL boundary | Authenticated read-only topology snapshot; typed mutation boundary and validation tested using a deterministic fake Director before a real model is involved. |
+| M2 | Director orchestration | Provider abstraction, bounded async jobs, proposal schema, retries, diagnostics and failure isolation. |
+| M3 | Genesis | A validated, permanent initial world with eligible spawn policies and coherent regions. |
+| M4 | Cartographer | HDM can inspect true topology, metadata and candidate frontiers, and make authorized edits. |
+| M5 | Frontier | Repeatable multi-attachment graph expansions, duplicate job prevention, stale revision rejection and restart durability. |
+| M6 | Population | NPC state, schedules, bounded memory and LLM-driven engagement. |
+| M7 | Interaction | Dynamic descriptions and authorized natural-language action resolution. |
+| M8 | Living world | Optional temporal, environmental, economic and faction simulation. |
+
+## M0 work plan
+
+- [x] Locate the fork and pin the exact upstream commit.
+- [x] Record product doctrine and candidate native integration seams.
+- [ ] Establish Linux CI and inspect its results.
+- [ ] Record complete build, smoke and regression results.
+- [ ] Decide the smallest M1 integration slice after runtime verification.
+- [ ] Establish incremental rebranding and migration plan; preserve original notices.
+
+## Initial vertical slice
+
+Start with a small test world served by the real engine and a deterministic Director stub. Ask it to materialize a proposed region with multiple connections, reject an invalid or stale proposal, restart the engine and verify identity and connectivity. Add a real LLM only once the engine-side contract is dependable. This avoids conflating generative quality with persistence or permissions defects.
+
+## Workflow
+
+Keep changes narrow, use topic branches and reviewable PRs, and link design records to implementation. Keep upstream synchronization explicit. Changes to engine behavior need targeted tests and a recorded smoke result; don't rename everything or modify generated sources just to establish the fork.
+
+Issues may need to be enabled on the GitHub fork before the backlog can be maintained as individual issues.
