@@ -187,7 +187,7 @@ const UTF8 *CGuests::Create(DESC *d)
 
             move_object(guest_player, mudconf.start_room);
             s_Pennies(guest_player, Pennies(mudconf.guest_char));
-            s_Zone(guest_player, Zone(mudconf.guest_char));
+            s_Zone(guest_player, mull_is_region(Zone(mudconf.guest_char)) ? NOTHING : Zone(mudconf.guest_char));
             s_Parent(guest_player, Parent(mudconf.guest_char));
 
             // Wipe the attributes.
@@ -345,7 +345,7 @@ dbref CGuests::MakeGuestChar(void)
     SetClearFlags(player, aClearFlags, nullptr);
 
     s_Pennies(player, Pennies(mudconf.guest_char));
-    s_Zone(player, Zone(mudconf.guest_char));
+    s_Zone(player, mull_is_region(Zone(mudconf.guest_char)) ? NOTHING : Zone(mudconf.guest_char));
     s_Parent(player, Parent(mudconf.guest_char));
 
     // Copy the attributes.

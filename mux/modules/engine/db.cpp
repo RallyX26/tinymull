@@ -3339,6 +3339,13 @@ bool check_zone_handler(dbref player, dbref thing, bool bPlayerCheck)
         return false;
     }
 
+    // REGION edges carry spatial membership, never delegated authority.
+    if (mull_is_region(Zone(thing)))
+    {
+        mudstate.zone_nest_num = 0;
+        return false;
+    }
+
     // If the zone doesn't have an enterlock, DON'T allow control.
     //
     if (  atr_get_raw(Zone(thing), A_LENTER)
@@ -3422,6 +3429,211 @@ MullZonePath mull_zone_ancestry(dbref subject, bool (*accept_zone)(dbref))
     }
     path.terminal = NOTHING;
     return path;
+}
+
+// TinyMULL (issue #3): REGION is a typed opt-in on the existing Zone
+// relation. Test the raw bit on any valid slot, even a malformed/GOING
+// record, so permission and movement checks fail closed.
+bool mull_is_region(dbref obj)
+{
+    return Good_obj(obj) && (Flags3(obj) & MULL_REGION) != 0;
+}
+
+static bool mull_live_region(dbref obj)
+{
+    return mull_is_region(obj) && isThing(obj) && !Going(obj);
+}
+
+static bool mull_has_zone_members(dbref target)
+{
+    for (dbref i = 0; i < mudstate.db_top; ++i)
+    {
+        if (Good_obj(i) && Zone(i) == target)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool mull_region_flag_change_allowed(dbref target, dbref executor, bool reset)
+{
+    if (!Good_obj(executor) || !Wizard(executor) ||
+        !Good_obj(target) || !isThing(target) || Going(target))
+    {
+        return false;
+    }
+    if (mull_is_region(target) == !reset)
+    {
+        return true;
+    }
+    // A region is not a room or a physical container. Promotion and
+    // demotion are explicit; do not reinterpret an existing populated ZMO.
+    if (Zone(target) != NOTHING || Contents(target) != NOTHING ||
+        Exits(target) != NOTHING || mull_has_zone_members(target))
+    {
+        return false;
+    }
+    if (!reset)
+    {
+        if (!Good_owner(Owner(target)) || !(Flags(Owner(target)) & WIZARD) ||
+            target == mudconf.start_room || target == mudconf.start_home ||
+            target == mudconf.default_home || target == mudconf.master_room)
+        {
+            return false;
+        }
+        // Reject pre-existing home/exit links to the prospective metadata
+        // object. (Room droptos can only target rooms, but audit those too.)
+        for (dbref i = 0; i < mudstate.db_top; ++i)
+        {
+            if (!Good_obj(i))
+            {
+                continue;
+            }
+            if ((isExit(i) && (Location(i) == target || Exits(i) == target)) ||
+                ((isPlayer(i) || isThing(i)) && Home(i) == target) ||
+                (isRoom(i) && Dropto(i) == target))
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool mull_region_rezone_allowed(dbref subject, dbref zone, dbref executor)
+{
+    if (!Good_obj(subject))
+    {
+        return false;
+    }
+    const bool subject_region = mull_is_region(subject);
+    const bool old_region = mull_is_region(Zone(subject));
+    const bool new_region = mull_is_region(zone);
+    // A room inside a REGION is not a legacy zone master. Do not allow a
+    // new unflagged intermediate node to be inserted into the spatial tree.
+    if (Good_obj(zone) && !new_region && mull_is_region(Zone(zone)))
+    {
+        return false;
+    }
+    if (!subject_region && !old_region && !new_region)
+    {
+        return true; // Unchanged legacy zone behavior.
+    }
+    if (!Good_obj(executor) || !Wizard(executor) || Going(subject) ||
+        (subject_region ? !isThing(subject) : !isRoom(subject)))
+    {
+        return false;
+    }
+    if (subject_region && zone != NOTHING && !new_region)
+    {
+        return false; // REGION parents must also be REGIONs.
+    }
+    if (!subject_region && new_region && mull_has_zone_members(subject))
+    {
+        // A legacy zone ROOM with members cannot become an intermediate
+        // node in a REGION tree. Explicitly detach its members first.
+        return false;
+    }
+
+    int new_depth = 0;
+    if (new_region)
+    {
+        if (!mull_live_region(zone) || zone == subject)
+        {
+            return false;
+        }
+        const MullZonePath parent = mull_zone_ancestry(zone, mull_live_region);
+        if (parent.status != MullZonePathStatus::Ok)
+        {
+            return false;
+        }
+        for (int i = 0; i < parent.count; ++i)
+        {
+            if (parent.ancestors[i] == subject)
+            {
+                return false;
+            }
+        }
+        new_depth = 1 + parent.count;
+        if (new_depth > MULL_MAX_ZONE_ANCESTORS)
+        {
+            return false;
+        }
+    }
+
+    if (subject_region)
+    {
+        // Reparenting is administrative, not a hot-path operation. Check
+        // every existing descendant via the bounded ancestry primitive.
+        // A valid parent chain alone cannot prove subtree depth.
+        for (dbref i = 0; i < mudstate.db_top; ++i)
+        {
+            if (!Good_obj(i) || Going(i) || i == subject ||
+                !mull_is_region(Zone(i)))
+            {
+                continue;
+            }
+            const MullZonePath child = mull_zone_ancestry(i, mull_live_region);
+            for (int j = 0; j < child.count; ++j)
+            {
+                if (child.ancestors[j] == subject &&
+                    (child.status != MullZonePathStatus::Ok ||
+                     (!isRoom(i) && !mull_live_region(i)) ||
+                     new_depth + j + 1 > MULL_MAX_ZONE_ANCESTORS))
+                {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+// Check loaded native databases before the usual reference-repair pass can
+// silently reinterpret an invalid REGION tree. No writes or lock evaluation.
+dbref mull_region_world_error()
+{
+    for (dbref i = 0; i < mudstate.db_top; ++i)
+    {
+        if (!Good_obj(i))
+        {
+            continue;
+        }
+        const dbref zone = Zone(i);
+        const bool flagged = mull_is_region(i);
+        const bool member = mull_is_region(zone);
+        if (Going(i) && !flagged)
+        {
+            continue; // Ordinary pending destruction is not REGION corruption.
+        }
+        if (flagged &&
+            (!mull_live_region(i) || Contents(i) != NOTHING ||
+             Exits(i) != NOTHING || !Good_owner(Owner(i)) || !(Flags(Owner(i)) & WIZARD)))
+        {
+            return i;
+        }
+        if (flagged || member)
+        {
+            if ((!isRoom(i) && !mull_live_region(i)) || Going(i) ||
+                mull_zone_ancestry(i, mull_live_region).status != MullZonePathStatus::Ok)
+            {
+                return i;
+            }
+        }
+        if (Good_obj(zone) && !member && mull_is_region(Zone(zone)))
+        {
+            return i; // A legacy intermediate zone inside a spatial tree.
+        }
+        if ((isExit(i) && (mull_is_region(Location(i)) || mull_is_region(Exits(i)))) ||
+            ((isPlayer(i) || isThing(i)) &&
+             (mull_is_region(Location(i)) || mull_is_region(Home(i)))) ||
+            (isRoom(i) && mull_is_region(Dropto(i))))
+        {
+            return i; // Not a physical location, home, exit source or destination.
+        }
+    }
+    return NOTHING;
 }
 
 // This function releases:

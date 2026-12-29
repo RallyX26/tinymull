@@ -150,6 +150,13 @@ void do_chzone
         return;
     }
 
+    // REGION membership is a distinct Wizard-only spatial policy.
+    if (!mull_region_rezone_allowed(thing, zone, executor))
+    {
+        notify(executor, T("Invalid or unauthorized REGION assignment."));
+        return;
+    }
+
     // Everything is okay, do the change.
     //
     dbref old_zone = Zone(thing);
@@ -850,6 +857,11 @@ void SetClearFlags
         {
             newval |= aSetFlags[j];
         }
+        // Bulk flag stripping/setting must not bypass REGION transitions.
+        if (j == FLAG_WORD3)
+        {
+            newval = (newval & ~MULL_REGION) | (Flags3(thing) & MULL_REGION);
+        }
         s_Flags(thing, j, newval);
     }
 }
@@ -1009,6 +1021,12 @@ void do_chown
         return;
     }
     nOwnerOrig = Owner(thing);
+
+    if (mull_is_region(thing))
+    {
+        notify_quiet(executor, T("Detach and clear REGION before changing ownership."));
+        return;
+    }
 
     if (NoModify(thing) && !WizRoy(executor))
     {

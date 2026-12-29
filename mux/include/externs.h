@@ -882,6 +882,12 @@ struct MullZonePath
 };
 MullZonePath mull_zone_ancestry(dbref subject,
                                bool (*accept_zone)(dbref) = nullptr);
+
+// TinyMULL REGION lifecycle and native @chzone preflight (issue #3).
+bool mull_is_region(dbref obj);
+bool mull_region_flag_change_allowed(dbref target, dbref executor, bool reset);
+bool mull_region_rezone_allowed(dbref subject, dbref zone, dbref executor);
+dbref mull_region_world_error();
 void ReleaseAllResources(dbref obj);
 bool fwdlist_ck(dbref player, dbref thing, int anum, UTF8 *atext);
 

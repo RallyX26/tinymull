@@ -112,6 +112,8 @@ constexpr unsigned int NOMODIFY     = 0x00008000;      // Blocks all modificatio
 constexpr unsigned int INDESTRUCTIBLE = 0x00010000;    // Cannot be destroyed.
 constexpr unsigned int NOEVAL        = 0x00020000;     // Attribute contents not evaluated.
 constexpr unsigned int NAVIGABLE    = 0x00040000;      // Room participates in routing.
+// TinyMULL (issue #3): spatial metadata, not a native permission zone.
+constexpr unsigned int MULL_REGION  = 0x00080000;
 constexpr unsigned int MARK_0       = 0x00400000;      // User-defined flags.
 constexpr unsigned int MARK_1       = 0x00800000;
 constexpr unsigned int MARK_2       = 0x01000000;

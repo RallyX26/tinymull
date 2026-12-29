@@ -27,6 +27,20 @@ static bool fh_any(dbref target, dbref player, FLAG flag, int fflags, bool reset
         return false;
     }
 
+    // A Wizard who owns REGION metadata must transfer or dismantle it
+    // before demotion. Otherwise the next startup would reject the DB.
+    if (reset && flag == WIZARD && fflags == FLAG_WORD1 && isPlayer(target))
+    {
+        for (dbref i = 0; i < mudstate.db_top; ++i)
+        {
+            if (mull_is_region(i) && Owner(i) == target)
+            {
+                notify(player, T("Cannot demote a Wizard who owns REGION metadata."));
+                return false;
+            }
+        }
+    }
+
     // Otherwise we can go do it.
     //
     if (reset)
@@ -83,6 +97,16 @@ static bool fh_wiz(dbref target, dbref player, FLAG flag, int fflags, bool reset
         return false;
     }
     return (fh_any(target, player, flag, fflags, reset));
+}
+
+// TinyMULL: this special handler cannot be weakened by flag_access.
+static bool fh_mull_region(dbref target, dbref player, FLAG flag, int fflags, bool reset)
+{
+    if (!mull_region_flag_change_allowed(target, player, reset))
+    {
+        return false;
+    }
+    return fh_any(target, player, flag, fflags, reset);
 }
 
 /*
@@ -196,6 +220,12 @@ static bool fh_going_bit(dbref target, dbref player, FLAG flag, int fflags, bool
         return (fh_any(target, player, flag, fflags, reset));
     }
     if (!God(player))
+    {
+        return false;
+    }
+
+    // A REGION must be explicitly detached and demoted first.
+    if (!reset && mull_is_region(target))
     {
         return false;
     }
@@ -405,6 +435,7 @@ static FLAGBITENT fbeNoModify       = { NOMODIFY,     ' ',    FLAG_WORD3, 0,    
 static FLAGBITENT fbeIndestructible = { INDESTRUCTIBLE, ' ',  FLAG_WORD3, 0,                    fh_wizroy};
 static FLAGBITENT fbeNoEval         = { NOEVAL,        ' ',  FLAG_WORD3, 0,                    fh_any};
 static FLAGBITENT fbeNavigable     = { NAVIGABLE,    ' ',    FLAG_WORD3, 0,                    fh_room_bit};
+static FLAGBITENT fbeMullRegion    = { MULL_REGION, ' ',    FLAG_WORD3, CA_WIZARD,            fh_mull_region};
 static FLAGBITENT fbeSitemon        = { SITEMON,      '$',    FLAG_WORD3, 0,                    fh_wiz};
 #ifdef WOD_REALMS
 static FLAGBITENT fbeFae            = { FAE,          '0',    FLAG_WORD3, CA_STAFF,             fh_wizroy};
@@ -505,6 +536,7 @@ FLAGNAMEENT gen_flag_names[] =
     {T("PLAYER_MAILS"),    true, &fbePlayerMails    },
     {T("PUPPET"),          true, &fbePuppet         },
     {T("QUIET"),           true, &fbeQuiet          },
+    {T("REGION"),          true, &fbeMullRegion     },
     {T("ROBOT"),           true, &fbeRobot          },
     {T("ROYALTY"),         true, &fbeRoyalty        },
     {T("SAFE"),            true, &fbeSafe           },

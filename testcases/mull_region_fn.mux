@@ -1,0 +1,419 @@
+#
+# mull_region_fn.mux - Geographic REGION metadata and guarded native zones.
+#
+@create test_mull_region_fn
+-
+@set test_mull_region_fn=INHERIT QUIET
+-
+think [setq(0,create(MullReg_Root,10))][attrib_set(test_mull_region_fn/root,%q0)]
+-
+think [setq(0,create(MullReg_Child,10))][attrib_set(test_mull_region_fn/child,%q0)]
+-
+think [setq(0,create(MullReg_Room,10,r))][attrib_set(test_mull_region_fn/room,%q0)]
+-
+think [setq(0,create(MullReg_Legacy,10))][attrib_set(test_mull_region_fn/legacy,%q0)]
+-
+think [setq(0,create(MullReg_LegacyMember,10,r))][attrib_set(test_mull_region_fn/legacy_member,%q0)]
+-
+think [setq(0,create(MullReg_Plain,10))][attrib_set(test_mull_region_fn/plain,%q0)]
+-
+think [setq(0,create(MullReg_MortalRoom,10,r))][attrib_set(test_mull_region_fn/mortal_room,%q0)]
+-
+think [setq(0,create(MullReg_MortalThing,10))][attrib_set(test_mull_region_fn/mortal_thing,%q0)]
+-
+think [setq(0,create(MullReg_OtherRoom,10,r))][attrib_set(test_mull_region_fn/other_room,%q0)]
+-
+think [setq(0,create(MullReg_DepthRoom,10,r))][attrib_set(test_mull_region_fn/depth_room,%q0)]
+-
+think [setq(0,create(MullReg_Extra,10))][attrib_set(test_mull_region_fn/extra,%q0)]
+-
+@set [get(test_mull_region_fn/root)]=REGION
+-
+@set [get(test_mull_region_fn/child)]=REGION
+-
+@set [get(test_mull_region_fn/extra)]=REGION
+-
+@chzone [get(test_mull_region_fn/child)]=[get(test_mull_region_fn/root)]
+-
+@chzone [get(test_mull_region_fn/room)]=[get(test_mull_region_fn/child)]
+-
+@chzone [get(test_mull_region_fn/legacy_member)]=[get(test_mull_region_fn/legacy)]
+-
+think [setq(0,create(MullReg_Depth00,10))][attrib_set(test_mull_region_fn/depth_00,%q0)]
+-
+think [setq(0,create(MullReg_Depth01,10))][attrib_set(test_mull_region_fn/depth_01,%q0)]
+-
+think [setq(0,create(MullReg_Depth02,10))][attrib_set(test_mull_region_fn/depth_02,%q0)]
+-
+think [setq(0,create(MullReg_Depth03,10))][attrib_set(test_mull_region_fn/depth_03,%q0)]
+-
+think [setq(0,create(MullReg_Depth04,10))][attrib_set(test_mull_region_fn/depth_04,%q0)]
+-
+think [setq(0,create(MullReg_Depth05,10))][attrib_set(test_mull_region_fn/depth_05,%q0)]
+-
+think [setq(0,create(MullReg_Depth06,10))][attrib_set(test_mull_region_fn/depth_06,%q0)]
+-
+think [setq(0,create(MullReg_Depth07,10))][attrib_set(test_mull_region_fn/depth_07,%q0)]
+-
+think [setq(0,create(MullReg_Depth08,10))][attrib_set(test_mull_region_fn/depth_08,%q0)]
+-
+think [setq(0,create(MullReg_Depth09,10))][attrib_set(test_mull_region_fn/depth_09,%q0)]
+-
+think [setq(0,create(MullReg_Depth10,10))][attrib_set(test_mull_region_fn/depth_10,%q0)]
+-
+think [setq(0,create(MullReg_Depth11,10))][attrib_set(test_mull_region_fn/depth_11,%q0)]
+-
+think [setq(0,create(MullReg_Depth12,10))][attrib_set(test_mull_region_fn/depth_12,%q0)]
+-
+think [setq(0,create(MullReg_Depth13,10))][attrib_set(test_mull_region_fn/depth_13,%q0)]
+-
+think [setq(0,create(MullReg_Depth14,10))][attrib_set(test_mull_region_fn/depth_14,%q0)]
+-
+think [setq(0,create(MullReg_Depth15,10))][attrib_set(test_mull_region_fn/depth_15,%q0)]
+-
+think [setq(0,create(MullReg_Depth16,10))][attrib_set(test_mull_region_fn/depth_16,%q0)]
+-
+think [setq(0,create(MullReg_Depth17,10))][attrib_set(test_mull_region_fn/depth_17,%q0)]
+-
+think [setq(0,create(MullReg_Depth18,10))][attrib_set(test_mull_region_fn/depth_18,%q0)]
+-
+think [setq(0,create(MullReg_Depth19,10))][attrib_set(test_mull_region_fn/depth_19,%q0)]
+-
+think [setq(0,create(MullReg_Depth20,10))][attrib_set(test_mull_region_fn/depth_20,%q0)]
+-
+think [setq(0,create(MullReg_Depth21,10))][attrib_set(test_mull_region_fn/depth_21,%q0)]
+-
+think [setq(0,create(MullReg_Depth22,10))][attrib_set(test_mull_region_fn/depth_22,%q0)]
+-
+think [setq(0,create(MullReg_Depth23,10))][attrib_set(test_mull_region_fn/depth_23,%q0)]
+-
+think [setq(0,create(MullReg_Depth24,10))][attrib_set(test_mull_region_fn/depth_24,%q0)]
+-
+think [setq(0,create(MullReg_Depth25,10))][attrib_set(test_mull_region_fn/depth_25,%q0)]
+-
+think [setq(0,create(MullReg_Depth26,10))][attrib_set(test_mull_region_fn/depth_26,%q0)]
+-
+think [setq(0,create(MullReg_Depth27,10))][attrib_set(test_mull_region_fn/depth_27,%q0)]
+-
+think [setq(0,create(MullReg_Depth28,10))][attrib_set(test_mull_region_fn/depth_28,%q0)]
+-
+think [setq(0,create(MullReg_Depth29,10))][attrib_set(test_mull_region_fn/depth_29,%q0)]
+-
+think [setq(0,create(MullReg_Depth30,10))][attrib_set(test_mull_region_fn/depth_30,%q0)]
+-
+think [setq(0,create(MullReg_Depth31,10))][attrib_set(test_mull_region_fn/depth_31,%q0)]
+-
+think [setq(0,create(MullReg_Depth32,10))][attrib_set(test_mull_region_fn/depth_32,%q0)]
+-
+@set [get(test_mull_region_fn/depth_00)]=REGION
+-
+@set [get(test_mull_region_fn/depth_01)]=REGION
+-
+@set [get(test_mull_region_fn/depth_02)]=REGION
+-
+@set [get(test_mull_region_fn/depth_03)]=REGION
+-
+@set [get(test_mull_region_fn/depth_04)]=REGION
+-
+@set [get(test_mull_region_fn/depth_05)]=REGION
+-
+@set [get(test_mull_region_fn/depth_06)]=REGION
+-
+@set [get(test_mull_region_fn/depth_07)]=REGION
+-
+@set [get(test_mull_region_fn/depth_08)]=REGION
+-
+@set [get(test_mull_region_fn/depth_09)]=REGION
+-
+@set [get(test_mull_region_fn/depth_10)]=REGION
+-
+@set [get(test_mull_region_fn/depth_11)]=REGION
+-
+@set [get(test_mull_region_fn/depth_12)]=REGION
+-
+@set [get(test_mull_region_fn/depth_13)]=REGION
+-
+@set [get(test_mull_region_fn/depth_14)]=REGION
+-
+@set [get(test_mull_region_fn/depth_15)]=REGION
+-
+@set [get(test_mull_region_fn/depth_16)]=REGION
+-
+@set [get(test_mull_region_fn/depth_17)]=REGION
+-
+@set [get(test_mull_region_fn/depth_18)]=REGION
+-
+@set [get(test_mull_region_fn/depth_19)]=REGION
+-
+@set [get(test_mull_region_fn/depth_20)]=REGION
+-
+@set [get(test_mull_region_fn/depth_21)]=REGION
+-
+@set [get(test_mull_region_fn/depth_22)]=REGION
+-
+@set [get(test_mull_region_fn/depth_23)]=REGION
+-
+@set [get(test_mull_region_fn/depth_24)]=REGION
+-
+@set [get(test_mull_region_fn/depth_25)]=REGION
+-
+@set [get(test_mull_region_fn/depth_26)]=REGION
+-
+@set [get(test_mull_region_fn/depth_27)]=REGION
+-
+@set [get(test_mull_region_fn/depth_28)]=REGION
+-
+@set [get(test_mull_region_fn/depth_29)]=REGION
+-
+@set [get(test_mull_region_fn/depth_30)]=REGION
+-
+@set [get(test_mull_region_fn/depth_31)]=REGION
+-
+@set [get(test_mull_region_fn/depth_32)]=REGION
+-
+@chzone [get(test_mull_region_fn/depth_00)]=[get(test_mull_region_fn/depth_01)]
+-
+@chzone [get(test_mull_region_fn/depth_01)]=[get(test_mull_region_fn/depth_02)]
+-
+@chzone [get(test_mull_region_fn/depth_02)]=[get(test_mull_region_fn/depth_03)]
+-
+@chzone [get(test_mull_region_fn/depth_03)]=[get(test_mull_region_fn/depth_04)]
+-
+@chzone [get(test_mull_region_fn/depth_04)]=[get(test_mull_region_fn/depth_05)]
+-
+@chzone [get(test_mull_region_fn/depth_05)]=[get(test_mull_region_fn/depth_06)]
+-
+@chzone [get(test_mull_region_fn/depth_06)]=[get(test_mull_region_fn/depth_07)]
+-
+@chzone [get(test_mull_region_fn/depth_07)]=[get(test_mull_region_fn/depth_08)]
+-
+@chzone [get(test_mull_region_fn/depth_08)]=[get(test_mull_region_fn/depth_09)]
+-
+@chzone [get(test_mull_region_fn/depth_09)]=[get(test_mull_region_fn/depth_10)]
+-
+@chzone [get(test_mull_region_fn/depth_10)]=[get(test_mull_region_fn/depth_11)]
+-
+@chzone [get(test_mull_region_fn/depth_11)]=[get(test_mull_region_fn/depth_12)]
+-
+@chzone [get(test_mull_region_fn/depth_12)]=[get(test_mull_region_fn/depth_13)]
+-
+@chzone [get(test_mull_region_fn/depth_13)]=[get(test_mull_region_fn/depth_14)]
+-
+@chzone [get(test_mull_region_fn/depth_14)]=[get(test_mull_region_fn/depth_15)]
+-
+@chzone [get(test_mull_region_fn/depth_15)]=[get(test_mull_region_fn/depth_16)]
+-
+@chzone [get(test_mull_region_fn/depth_16)]=[get(test_mull_region_fn/depth_17)]
+-
+@chzone [get(test_mull_region_fn/depth_17)]=[get(test_mull_region_fn/depth_18)]
+-
+@chzone [get(test_mull_region_fn/depth_18)]=[get(test_mull_region_fn/depth_19)]
+-
+@chzone [get(test_mull_region_fn/depth_19)]=[get(test_mull_region_fn/depth_20)]
+-
+@chzone [get(test_mull_region_fn/depth_20)]=[get(test_mull_region_fn/depth_21)]
+-
+@chzone [get(test_mull_region_fn/depth_21)]=[get(test_mull_region_fn/depth_22)]
+-
+@chzone [get(test_mull_region_fn/depth_22)]=[get(test_mull_region_fn/depth_23)]
+-
+@chzone [get(test_mull_region_fn/depth_23)]=[get(test_mull_region_fn/depth_24)]
+-
+@chzone [get(test_mull_region_fn/depth_24)]=[get(test_mull_region_fn/depth_25)]
+-
+@chzone [get(test_mull_region_fn/depth_25)]=[get(test_mull_region_fn/depth_26)]
+-
+@chzone [get(test_mull_region_fn/depth_26)]=[get(test_mull_region_fn/depth_27)]
+-
+@chzone [get(test_mull_region_fn/depth_27)]=[get(test_mull_region_fn/depth_28)]
+-
+@chzone [get(test_mull_region_fn/depth_28)]=[get(test_mull_region_fn/depth_29)]
+-
+@chzone [get(test_mull_region_fn/depth_29)]=[get(test_mull_region_fn/depth_30)]
+-
+@chzone [get(test_mull_region_fn/depth_30)]=[get(test_mull_region_fn/depth_31)]
+-
+@chzone [get(test_mull_region_fn/depth_31)]=[get(test_mull_region_fn/depth_32)]
+-
+@pcreate MullRegMortal=pass
+-
+@set MullRegMortal=QUIET
+-
+@chown [get(test_mull_region_fn/mortal_room)]=MullRegMortal
+-
+@chown [get(test_mull_region_fn/mortal_thing)]=MullRegMortal
+-
+@chzone [get(test_mull_region_fn/mortal_room)]=[get(test_mull_region_fn/root)]
+-
+@tel [get(test_mull_region_fn/root)]=#0
+-
+@tel *MullRegMortal=#0
+-
+@set [get(test_mull_region_fn/root)]=ENTER_OK LINK_OK JUMP_OK
+-
+@lock/enter [get(test_mull_region_fn/root)]=*MullRegMortal
+-
+think [attrib_set(MullRegMortal/probe_root,get(test_mull_region_fn/root))]
+-
+think [attrib_set(MullRegMortal/probe_room,get(test_mull_region_fn/room))]
+-
+think [attrib_set(MullRegMortal/probe_ownroom,get(test_mull_region_fn/mortal_room))]
+-
+think [attrib_set(MullRegMortal/probe_thing,get(test_mull_region_fn/mortal_thing))]
+-
+&run_region_probe MullRegMortal=
+  &control_probe me=[controls(me,v(probe_room))];
+  @chzone [v(probe_ownroom)]=none;
+  @set [v(probe_thing)]=REGION;
+  enter [v(probe_root)];
+  @tel me=[v(probe_root)];
+  &loc_probe me=[loc(me)];
+  @notify me
+-
+&tr.tc000 test_mull_region_fn=
+  @log smoke=Beginning MULL REGION tests.;
+  @trig me/tr.membership
+-
+&tr.membership test_mull_region_fn=
+  &page me=[mullzonepath(v(room))];
+  @if strmatch(
+    setr(0,
+      [hasflag(v(root),REGION)]
+      [hasflag(v(child),REGION)]
+      [not(hasflag(v(room),REGION))]
+      [strmatch(zone(v(child)),v(root))]
+      [strmatch(zone(v(room)),v(child))]
+      [strmatch(json_query(v(page),get,$.status),ok)]
+      [eq(json_query(v(page),size,$.ancestors),2)]
+      [strmatch(json_query(v(page),type,strcat($.ancestors,chr(91),0,chr(93),.region)),true)]
+      [strmatch(zone(v(legacy_member)),v(legacy))]
+    ),111111111
+  )=
+  {
+    @log smoke=TC001: MULL REGION persisted flag, direct and nested membership. Succeeded.;
+    @trig me/tr.rejections
+  },
+  {
+    @log smoke=TC001: MULL REGION persisted flag, direct and nested membership. Failed (checks=%q0 page=[v(page)]).;
+    @trig me/tr.rejections
+  }
+-
+&tr.rejections test_mull_region_fn=
+  @set [v(room)]=REGION;
+  @set [v(legacy)]=REGION;
+  @chzone [v(root)]=[v(child)];
+  @chzone [v(child)]=[v(legacy)];
+  @chzone [v(plain)]=[v(child)];
+  @chzone [v(other_room)]=[v(room)];
+  @set [v(root)]=!REGION;
+  @if strmatch(
+    setr(0,
+      [not(hasflag(v(room),REGION))]
+      [not(hasflag(v(legacy),REGION))]
+      [strmatch(zone(v(legacy_member)),v(legacy))]
+      [strmatch(zone(v(root)),#-1)]
+      [strmatch(zone(v(child)),v(root))]
+      [strmatch(zone(v(plain)),#-1)]
+      [strmatch(zone(v(other_room)),#-1)]
+      [hasflag(v(root),REGION)]
+    ),11111111
+  )=
+  {
+    @log smoke=TC002: MULL REGION rejects invalid flag, type, cycle and mixed-zone changes. Succeeded.;
+    @trig me/tr.reparent
+  },
+  {
+    @log smoke=TC002: MULL REGION rejects invalid flag, type, cycle and mixed-zone changes. Failed (checks=%q0).;
+    @trig me/tr.reparent
+  }
+-
+&tr.reparent test_mull_region_fn=
+  @chzone [v(child)]=[v(extra)];
+  &changed_page me=[mullzonepath(v(room))];
+  @chzone [v(child)]=[v(root)];
+  @chzone [v(depth_32)]=[v(extra)];
+  @chzone [v(depth_room)]=[v(depth_00)];
+  &depth_page me=[mullzonepath(v(depth_00))];
+  @if strmatch(
+    setr(0,
+      [strmatch(json_query(v(changed_page),get,strcat($.ancestors,chr(91),1,chr(93),.dbref)),mid(v(extra),1,20))]
+      [strmatch(zone(v(child)),v(root))]
+      [strmatch(zone(v(room)),v(child))]
+      [strmatch(zone(v(depth_32)),#-1)]
+      [strmatch(zone(v(depth_room)),#-1)]
+      [strmatch(json_query(v(depth_page),get,$.status),ok)]
+      [eq(json_query(v(depth_page),size,$.ancestors),32)]
+    ),1111111
+  )=
+  {
+    @log smoke=TC003: MULL REGION reparent validates the descendant depth bound. Succeeded.;
+    @trig me/tr.lifecycle
+  },
+  {
+    @log smoke=TC003: MULL REGION reparent validates the descendant depth bound. Failed (checks=%q0).;
+    @trig me/tr.lifecycle
+  }
+-
+&tr.lifecycle test_mull_region_fn=
+  &prior_home me=[home(v(plain))];
+  &prior_loc me=[loc(v(plain))];
+  @link [v(plain)]=[v(root)];
+  @tel [v(plain)]=[v(root)];
+  @destroy/instant [v(root)];
+  &clone_ref me=[clone(v(root),MullReg_OrdinaryClone)];
+  @if strmatch(
+    setr(0,
+      [strmatch(home(v(plain)),v(prior_home))]
+      [strmatch(loc(v(plain)),v(prior_loc))]
+      [isdbref(v(root))]
+      [hasflag(v(root),REGION)]
+      [not(hasflag(v(root),GOING))]
+      [isdbref(v(clone_ref))]
+      [not(hasflag(v(clone_ref),REGION))]
+    ),1111111
+  )=
+  {
+    @log smoke=TC004: MULL REGION protects deletion, links and physical moves, clones unflagged. Succeeded.;
+    @trig me/tr.probe
+  },
+  {
+    @log smoke=TC004: MULL REGION protects deletion, links and physical moves, clones unflagged. Failed (checks=%q0).;
+    @trig me/tr.probe
+  }
+-
+&tr.probe test_mull_region_fn=
+  @wait MullRegMortal=
+  {
+    @trig me/tr.probe_done
+  };
+  @force MullRegMortal=@trig me/run_region_probe
+-
+&tr.probe_done test_mull_region_fn=
+  @if strmatch(
+    setr(0,
+      [strmatch(owner(v(mortal_room)),num(*MullRegMortal))]
+      [strmatch(owner(v(mortal_thing)),num(*MullRegMortal))]
+      [strmatch(get(MullRegMortal/control_probe),0)]
+      [strmatch(zone(v(mortal_room)),v(root))]
+      [not(hasflag(v(mortal_thing),REGION))]
+      [strmatch(get(MullRegMortal/loc_probe),#0)]
+    ),111111
+  )=
+  {
+    @log smoke=TC005: MULL REGION mortal assignment, promotion, delegated control and entry denied. Succeeded.;
+    @trig me/tr.done
+  },
+  {
+    @log smoke=TC005: MULL REGION mortal assignment, promotion, delegated control and entry denied. Failed (checks=%q0).;
+    @trig me/tr.done
+  }
+-
+&tr.done test_mull_region_fn=
+  @log smoke=End MULL REGION tests.;
+  @notify smoke
+-
+drop test_mull_region_fn
+-
+#
+# End of Test Cases
+#
