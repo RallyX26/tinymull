@@ -23,6 +23,14 @@ Milestones are ordered engineering gates, not promises of specific dates.
 - [x] Decide the smallest M1 integration slice after runtime verification: [native topology read probe](topology-read.md) (issue #5).
 - [ ] Establish incremental rebranding and migration plan; preserve original notices.
 
+## M1 engineering slices
+
+- [x] M1.1: [native topology read probe](topology-read.md), PR #8 merged and master CI green.
+- [ ] M1.2a: [bounded native zone ancestry preflight](region-ancestry.md), issue #3.
+- [ ] M1.2b: REGION flag compatibility, strict guarded membership and administrative lifecycle.
+- [ ] M1.2c: REGION administrative inspection and movement boundaries.
+- [ ] Durable identities, revisions and typed mutation boundary.
+
 ## Initial vertical slice
 
 Start with a small test world served by the real engine and a deterministic Director stub. Ask it to materialize a proposed region with multiple connections, reject an invalid or stale proposal, restart the engine and verify identity and connectivity. Add a real LLM only once the engine-side contract is dependable. This avoids conflating generative quality with persistence or permissions defects.

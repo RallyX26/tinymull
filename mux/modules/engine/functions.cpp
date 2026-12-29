@@ -4272,6 +4272,88 @@ static FUNCTION(fun_mulltopology)
     safe_str(reinterpret_cast<const UTF8 *>(page.c_str()), buff, bufc);
 }
 
+// TinyMULL change (2026-12-29), issue #3: privileged diagnostic of native
+// zone ancestry. This is not an authorization check or writable REGION API.
+static const char *mull_zone_path_status(MullZonePathStatus status)
+{
+    switch (status)
+    {
+    case MullZonePathStatus::Ok:               return "ok";
+    case MullZonePathStatus::InvalidSubject:   return "invalid_subject";
+    case MullZonePathStatus::GoingSubject:     return "going_subject";
+    case MullZonePathStatus::InvalidReference: return "invalid_reference";
+    case MullZonePathStatus::GoingReference:   return "going_reference";
+    case MullZonePathStatus::InvalidType:      return "invalid_type";
+    case MullZonePathStatus::Cycle:            return "cycle";
+    case MullZonePathStatus::DepthLimit:       return "depth_limit";
+    }
+    return "invalid";
+}
+
+static FUNCTION(fun_mullzonepath)
+{
+    UNUSED_PARAMETER(fp);
+    UNUSED_PARAMETER(caller);
+    UNUSED_PARAMETER(enactor);
+    UNUSED_PARAMETER(eval);
+    UNUSED_PARAMETER(nfargs);
+    UNUSED_PARAMETER(cargs);
+    UNUSED_PARAMETER(ncargs);
+
+    if (!Good_obj(executor) || !Wizard(executor))
+    {
+        safe_noperm(buff, bufc);
+        return;
+    }
+
+    const UTF8 *text = fargs[0];
+    if (*text == '#')
+    {
+        ++text;
+    }
+    int subject;
+    if (!mull_parse_uint(text, mudstate.db_top - 1, subject))
+    {
+        safe_str(S_("#-1 INVALID ZONE SUBJECT"), buff, bufc);
+        return;
+    }
+
+    const MullZonePath path = mull_zone_ancestry(subject);
+    std::string page = "{\"schema\":1,\"subject\":";
+    mull_append_ref(page, subject);
+    page += ",\"status\":\"";
+    page += mull_zone_path_status(path.status);
+    page += "\",\"max_ancestors\":";
+    page += std::to_string(MULL_MAX_ZONE_ANCESTORS);
+    page += ",\"ancestors\":[";
+    for (int i = 0; i < path.count; ++i)
+    {
+        if (i != 0)
+        {
+            page += ",";
+        }
+        mull_append_ref(page, path.ancestors[i]);
+    }
+    page += "],\"terminal\":";
+    if (path.status == MullZonePathStatus::Ok)
+    {
+        page += "null";
+    }
+    else
+    {
+        mull_append_ref(page, path.terminal);
+    }
+    page += "}";
+
+    const size_t avail = LBUF_SIZE - (*bufc - buff) - 1;
+    if (page.size() > avail)
+    {
+        safe_str(S_("#-1 ZONE PATH OUTPUT LIMIT"), buff, bufc);
+        return;
+    }
+    safe_str(reinterpret_cast<const UTF8 *>(page.c_str()), buff, bufc);
+}
+
 static void internalPlayerFind
 (
     UTF8  *buff,
@@ -16082,6 +16164,7 @@ static FUN builtin_function_list[] =
     {T("MTIME"),       fun_mtime,      MAX_ARG, 0,       1,         0, CA_PUBLIC},
     {T("MUDNAME"),     fun_mudname,    MAX_ARG, 0,       0,         0, CA_PUBLIC},
     {T("MULLTOPOLOGY"), fun_mulltopology, MAX_ARG, 2,       2,         0, CA_WIZARD},
+    {T("MULLZONEPATH"), fun_mullzonepath, MAX_ARG, 1,       1,         0, CA_WIZARD},
     {T("MUL"),         fun_mul,        MAX_ARG, 1, MAX_ARG,         0, CA_PUBLIC},
     {T("MUNGE"),       fun_munge,      MAX_ARG, 3,       4,         0, CA_PUBLIC},
     {T("NAME"),        fun_name,       MAX_ARG, 1,       2,         0, CA_PUBLIC},

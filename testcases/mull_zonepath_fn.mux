@@ -1,0 +1,308 @@
+#
+# mull_zonepath_fn.mux - Bounded native Zone ancestry diagnostics.
+#
+@create test_mull_zonepath_fn
+-
+@set test_mull_zonepath_fn=INHERIT QUIET
+-
+think [setq(0,create(MullPath_Root,10))][attrib_set(test_mull_zonepath_fn/root,%q0)]
+-
+think [setq(0,create(MullPath_Structure,10))][attrib_set(test_mull_zonepath_fn/structure,%q0)]
+-
+think [setq(0,create(MullPath_ZoneRoom,10,r))][attrib_set(test_mull_zonepath_fn/zone_room,%q0)]
+-
+think [setq(0,create(MullPath_Leaf,10,r))][attrib_set(test_mull_zonepath_fn/leaf,%q0)]
+-
+think [setq(0,create(MullPath_CycleA,10))][attrib_set(test_mull_zonepath_fn/cycle_a,%q0)]
+-
+think [setq(0,create(MullPath_CycleB,10))][attrib_set(test_mull_zonepath_fn/cycle_b,%q0)]
+-
+@chzone [get(test_mull_zonepath_fn/structure)]=[get(test_mull_zonepath_fn/root)]
+-
+@chzone [get(test_mull_zonepath_fn/zone_room)]=[get(test_mull_zonepath_fn/structure)]
+-
+@chzone [get(test_mull_zonepath_fn/leaf)]=[get(test_mull_zonepath_fn/zone_room)]
+-
+think [setq(0,create(MullPath_Depth00,10))][attrib_set(test_mull_zonepath_fn/depth_00,%q0)]
+-
+think [setq(0,create(MullPath_Depth01,10))][attrib_set(test_mull_zonepath_fn/depth_01,%q0)]
+-
+think [setq(0,create(MullPath_Depth02,10))][attrib_set(test_mull_zonepath_fn/depth_02,%q0)]
+-
+think [setq(0,create(MullPath_Depth03,10))][attrib_set(test_mull_zonepath_fn/depth_03,%q0)]
+-
+think [setq(0,create(MullPath_Depth04,10))][attrib_set(test_mull_zonepath_fn/depth_04,%q0)]
+-
+think [setq(0,create(MullPath_Depth05,10))][attrib_set(test_mull_zonepath_fn/depth_05,%q0)]
+-
+think [setq(0,create(MullPath_Depth06,10))][attrib_set(test_mull_zonepath_fn/depth_06,%q0)]
+-
+think [setq(0,create(MullPath_Depth07,10))][attrib_set(test_mull_zonepath_fn/depth_07,%q0)]
+-
+think [setq(0,create(MullPath_Depth08,10))][attrib_set(test_mull_zonepath_fn/depth_08,%q0)]
+-
+think [setq(0,create(MullPath_Depth09,10))][attrib_set(test_mull_zonepath_fn/depth_09,%q0)]
+-
+think [setq(0,create(MullPath_Depth10,10))][attrib_set(test_mull_zonepath_fn/depth_10,%q0)]
+-
+think [setq(0,create(MullPath_Depth11,10))][attrib_set(test_mull_zonepath_fn/depth_11,%q0)]
+-
+think [setq(0,create(MullPath_Depth12,10))][attrib_set(test_mull_zonepath_fn/depth_12,%q0)]
+-
+think [setq(0,create(MullPath_Depth13,10))][attrib_set(test_mull_zonepath_fn/depth_13,%q0)]
+-
+think [setq(0,create(MullPath_Depth14,10))][attrib_set(test_mull_zonepath_fn/depth_14,%q0)]
+-
+think [setq(0,create(MullPath_Depth15,10))][attrib_set(test_mull_zonepath_fn/depth_15,%q0)]
+-
+think [setq(0,create(MullPath_Depth16,10))][attrib_set(test_mull_zonepath_fn/depth_16,%q0)]
+-
+think [setq(0,create(MullPath_Depth17,10))][attrib_set(test_mull_zonepath_fn/depth_17,%q0)]
+-
+think [setq(0,create(MullPath_Depth18,10))][attrib_set(test_mull_zonepath_fn/depth_18,%q0)]
+-
+think [setq(0,create(MullPath_Depth19,10))][attrib_set(test_mull_zonepath_fn/depth_19,%q0)]
+-
+think [setq(0,create(MullPath_Depth20,10))][attrib_set(test_mull_zonepath_fn/depth_20,%q0)]
+-
+think [setq(0,create(MullPath_Depth21,10))][attrib_set(test_mull_zonepath_fn/depth_21,%q0)]
+-
+think [setq(0,create(MullPath_Depth22,10))][attrib_set(test_mull_zonepath_fn/depth_22,%q0)]
+-
+think [setq(0,create(MullPath_Depth23,10))][attrib_set(test_mull_zonepath_fn/depth_23,%q0)]
+-
+think [setq(0,create(MullPath_Depth24,10))][attrib_set(test_mull_zonepath_fn/depth_24,%q0)]
+-
+think [setq(0,create(MullPath_Depth25,10))][attrib_set(test_mull_zonepath_fn/depth_25,%q0)]
+-
+think [setq(0,create(MullPath_Depth26,10))][attrib_set(test_mull_zonepath_fn/depth_26,%q0)]
+-
+think [setq(0,create(MullPath_Depth27,10))][attrib_set(test_mull_zonepath_fn/depth_27,%q0)]
+-
+think [setq(0,create(MullPath_Depth28,10))][attrib_set(test_mull_zonepath_fn/depth_28,%q0)]
+-
+think [setq(0,create(MullPath_Depth29,10))][attrib_set(test_mull_zonepath_fn/depth_29,%q0)]
+-
+think [setq(0,create(MullPath_Depth30,10))][attrib_set(test_mull_zonepath_fn/depth_30,%q0)]
+-
+think [setq(0,create(MullPath_Depth31,10))][attrib_set(test_mull_zonepath_fn/depth_31,%q0)]
+-
+think [setq(0,create(MullPath_Depth32,10))][attrib_set(test_mull_zonepath_fn/depth_32,%q0)]
+-
+think [setq(0,create(MullPath_Depth33,10))][attrib_set(test_mull_zonepath_fn/depth_33,%q0)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_00)]=[get(test_mull_zonepath_fn/depth_01)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_01)]=[get(test_mull_zonepath_fn/depth_02)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_02)]=[get(test_mull_zonepath_fn/depth_03)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_03)]=[get(test_mull_zonepath_fn/depth_04)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_04)]=[get(test_mull_zonepath_fn/depth_05)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_05)]=[get(test_mull_zonepath_fn/depth_06)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_06)]=[get(test_mull_zonepath_fn/depth_07)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_07)]=[get(test_mull_zonepath_fn/depth_08)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_08)]=[get(test_mull_zonepath_fn/depth_09)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_09)]=[get(test_mull_zonepath_fn/depth_10)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_10)]=[get(test_mull_zonepath_fn/depth_11)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_11)]=[get(test_mull_zonepath_fn/depth_12)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_12)]=[get(test_mull_zonepath_fn/depth_13)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_13)]=[get(test_mull_zonepath_fn/depth_14)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_14)]=[get(test_mull_zonepath_fn/depth_15)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_15)]=[get(test_mull_zonepath_fn/depth_16)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_16)]=[get(test_mull_zonepath_fn/depth_17)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_17)]=[get(test_mull_zonepath_fn/depth_18)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_18)]=[get(test_mull_zonepath_fn/depth_19)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_19)]=[get(test_mull_zonepath_fn/depth_20)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_20)]=[get(test_mull_zonepath_fn/depth_21)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_21)]=[get(test_mull_zonepath_fn/depth_22)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_22)]=[get(test_mull_zonepath_fn/depth_23)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_23)]=[get(test_mull_zonepath_fn/depth_24)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_24)]=[get(test_mull_zonepath_fn/depth_25)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_25)]=[get(test_mull_zonepath_fn/depth_26)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_26)]=[get(test_mull_zonepath_fn/depth_27)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_27)]=[get(test_mull_zonepath_fn/depth_28)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_28)]=[get(test_mull_zonepath_fn/depth_29)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_29)]=[get(test_mull_zonepath_fn/depth_30)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_30)]=[get(test_mull_zonepath_fn/depth_31)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_31)]=[get(test_mull_zonepath_fn/depth_32)]
+-
+@chzone [get(test_mull_zonepath_fn/depth_32)]=[get(test_mull_zonepath_fn/depth_33)]
+-
+@pcreate MullPathMortal=pass
+-
+@set MullPathMortal=QUIET
+-
+&run_zonepath_probe MullPathMortal=
+  &zonepath_probe me=[mullzonepath(#0)];
+  @notify me
+-
+&tr.ancestor test_mull_zonepath_fn=
+  [json_query(%0,get,strcat($.ancestors,chr(91),%1,chr(93),.dbref))]
+-
+&tr.tc000 test_mull_zonepath_fn=
+  @log smoke=Beginning MULL zone path tests.;
+  @trig me/tr.normal
+-
+&tr.normal test_mull_zonepath_fn=
+  &normal_page me=[mullzonepath(v(leaf))];
+  @if strmatch(
+    setr(0,
+      [isjson(v(normal_page),object)]
+      [eq(json_query(v(normal_page),get,$.schema),1)]
+      [eq(json_query(v(normal_page),get,$.subject.dbref),mid(v(leaf),1,20))]
+      [strmatch(json_query(v(normal_page),get,$.status),ok)]
+      [eq(json_query(v(normal_page),size,$.ancestors),3)]
+      [eq(u(me/tr.ancestor,v(normal_page),0),mid(v(zone_room),1,20))]
+      [eq(u(me/tr.ancestor,v(normal_page),1),mid(v(structure),1,20))]
+      [eq(u(me/tr.ancestor,v(normal_page),2),mid(v(root),1,20))]
+      [strmatch(json_query(v(normal_page),type,$.terminal),null)]
+    ),111111111
+  )=
+  {
+    @log smoke=TC001: MULL zone path follows native room and thing ancestry in order. Succeeded.;
+    @trig me/tr.root
+  },
+  {
+    @log smoke=TC001: MULL zone path follows native room and thing ancestry in order. Failed (checks=%q0 expected=111111111 page=[v(normal_page)]).;
+    @trig me/tr.root
+  }
+-
+&tr.root test_mull_zonepath_fn=
+  &root_page me=[mullzonepath(mid(v(root),1,20))];
+  @if strmatch(
+    setr(0,
+      [isjson(v(root_page),object)]
+      [strmatch(json_query(v(root_page),get,$.status),ok)]
+      [eq(json_query(v(root_page),size,$.ancestors),0)]
+      [eq(json_query(v(root_page),get,$.subject.dbref),mid(v(root),1,20))]
+      [strmatch(json_query(v(root_page),type,$.terminal),null)]
+      [strmatch(mullzonepath(-1),#-1 INVALID ZONE SUBJECT)]
+      [strmatch(mullzonepath(bogus),#-1 INVALID ZONE SUBJECT)]
+      [strmatch(mullzonepath(#),#-1 INVALID ZONE SUBJECT)]
+      [strmatch(mullzonepath(999999999999999999999999),#-1 INVALID ZONE SUBJECT)]
+      [strmatch(mullzonepath(strcat(v(root),:,1)),#-1 INVALID ZONE SUBJECT)]
+    ),1111111111
+  )=
+  {
+    @log smoke=TC002: MULL zone path root and strict input validation. Succeeded.;
+    @trig me/tr.cycles
+  },
+  {
+    @log smoke=TC002: MULL zone path root and strict input validation. Failed (checks=%q0 expected=1111111111 page=[v(root_page)]).;
+    @trig me/tr.cycles
+  }
+-
+# Native zones deliberately retain their legacy behavior. Construct cycles
+# only during this case, read them, then remove both before logging.
+&tr.cycles test_mull_zonepath_fn=
+  @chzone [v(cycle_a)]=[v(cycle_a)];
+  &self_page me=[mullzonepath(v(cycle_a))];
+  @chzone [v(cycle_a)]=none;
+  @chzone [v(cycle_a)]=[v(cycle_b)];
+  @chzone [v(cycle_b)]=[v(cycle_a)];
+  &cycle_page me=[mullzonepath(v(cycle_a))];
+  @chzone [v(cycle_a)]=none;
+  @chzone [v(cycle_b)]=none;
+  @if strmatch(
+    setr(0,
+      [strmatch(json_query(v(self_page),get,$.status),cycle)]
+      [eq(json_query(v(self_page),size,$.ancestors),0)]
+      [eq(json_query(v(self_page),get,$.terminal.dbref),mid(v(cycle_a),1,20))]
+      [strmatch(json_query(v(cycle_page),get,$.status),cycle)]
+      [eq(json_query(v(cycle_page),size,$.ancestors),1)]
+      [eq(u(me/tr.ancestor,v(cycle_page),0),mid(v(cycle_b),1,20))]
+      [eq(json_query(v(cycle_page),get,$.terminal.dbref),mid(v(cycle_a),1,20))]
+    ),1111111
+  )=
+  {
+    @log smoke=TC003: MULL zone path detects self and multi-object cycles. Succeeded.;
+    @trig me/tr.depth
+  },
+  {
+    @log smoke=TC003: MULL zone path detects self and multi-object cycles. Failed (checks=%q0 expected=1111111 self=[v(self_page)] cycle=[v(cycle_page)]).;
+    @trig me/tr.depth
+  }
+-
+&tr.depth test_mull_zonepath_fn=
+  &max_page me=[mullzonepath(v(depth_01))];
+  &over_page me=[mullzonepath(v(depth_00))];
+  @if strmatch(
+    setr(0,
+      [isjson(v(max_page),object)]
+      [strmatch(json_query(v(max_page),get,$.status),ok)]
+      [eq(json_query(v(max_page),get,$.max_ancestors),32)]
+      [eq(json_query(v(max_page),size,$.ancestors),32)]
+      [eq(u(me/tr.ancestor,v(max_page),31),mid(v(depth_33),1,20))]
+      [strmatch(json_query(v(max_page),type,$.terminal),null)]
+      [isjson(v(over_page),object)]
+      [strmatch(json_query(v(over_page),get,$.status),depth_limit)]
+      [eq(json_query(v(over_page),size,$.ancestors),32)]
+      [eq(u(me/tr.ancestor,v(over_page),31),mid(v(depth_32),1,20))]
+      [eq(json_query(v(over_page),get,$.terminal.dbref),mid(v(depth_33),1,20))]
+    ),11111111111
+  )=
+  {
+    @log smoke=TC004: MULL zone path accepts exact bound and reports longer chain. Succeeded.;
+    @trig me/tr.probe
+  },
+  {
+    @log smoke=TC004: MULL zone path accepts exact bound and reports longer chain. Failed (checks=%q0 expected=11111111111).;
+    @trig me/tr.probe
+  }
+-
+&tr.probe test_mull_zonepath_fn=
+  @wait MullPathMortal=
+  {
+    @trig me/tr.probe_done
+  };
+  @force MullPathMortal=@trig me/run_zonepath_probe
+-
+&tr.probe_done test_mull_zonepath_fn=
+  @if strmatch(get(MullPathMortal/zonepath_probe),#-1 PERMISSION DENIED)=
+  {
+    @log smoke=TC005: MULL zone path mortal probe denied. Succeeded.;
+    @trig me/tr.done
+  },
+  {
+    @log smoke=TC005: MULL zone path mortal probe denied. Failed ([get(MullPathMortal/zonepath_probe)]).;
+    @trig me/tr.done
+  }
+-
+&tr.done test_mull_zonepath_fn=
+  @log smoke=End MULL zone path tests.;
+  @notify smoke
+-
+drop test_mull_zonepath_fn
+-
+#
+# End of Test Cases
+#

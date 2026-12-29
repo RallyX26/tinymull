@@ -1,6 +1,6 @@
 # TinyMULL M1.1: Native topology read probe
 
-Status: experimental engine-side proof, pending CI; not the external Director protocol.
+Status: merged experimental engine-side proof (PR #8); not the external Director protocol. Both [PR CI](https://github.com/RallyX26/tinymull/actions/runs/52566711445) and [post-merge master CI](https://github.com/RallyX26/tinymull/actions/runs/52585012107) passed. The PR artifacts show five individual successful topology verdicts in both interpreter and JIT lanes.
 
 ## Query
 
@@ -22,6 +22,6 @@ Invalid arguments produce `#-1 INVALID TOPOLOGY PAGE`. An insufficient output bu
 - A page is an observation during one engine evaluation, not a transaction spanning multiple pages. Concurrent mutations between calls may change observed objects. Do not use cursors as authorization or proof of freshness.
 - Native dbref + creation timestamp is only an identity hint: imports may have no timestamp, and rapid dbref recycling can collide at timestamp granularity. Stable MULL object identities, revision checks and transactional snapshots must be designed before any write boundary.
 - Native zone relations are exposed without adding or changing flags, room semantics, permission inheritance, or movement. Issue #3 will define REGION and strict ancestry rules separately.
-- Tests aim to exercise directed edges, nested native zones, special links, strict pagination, and a non-Wizard permission denial in the real interpreter and JIT lanes.
+- Tests exercise directed edges, nested native zones, special links, strict pagination, and a non-Wizard permission denial in the real interpreter and JIT lanes.
 
 The eventual Director/Control integration should expose a typed, authenticated, bounded engine API and a separately scoped player-facing projection, not forward arbitrary softcode expressions.

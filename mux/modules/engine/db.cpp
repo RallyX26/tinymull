@@ -3354,6 +3354,76 @@ bool check_zone_handler(dbref player, dbref thing, bool bPlayerCheck)
     return check_zone_handler(player, Zone(thing), false);
 }
 
+// TinyMULL change (2026-12-29), issue #3: shared bounded read-only zone
+// ancestry, independent of the legacy Enter-lock permission walk. Never
+// follow a non-live reference or return a repeated ancestor. A caller may
+// supply a stricter eligibility predicate (e.g. REGION-flagged things).
+MullZonePath mull_zone_ancestry(dbref subject, bool (*accept_zone)(dbref))
+{
+    MullZonePath path{};
+    path.status = MullZonePathStatus::Ok;
+    path.terminal = NOTHING;
+
+    if (!Good_obj(subject))
+    {
+        path.status = MullZonePathStatus::InvalidSubject;
+        path.terminal = subject;
+        return path;
+    }
+    if (Going(subject))
+    {
+        path.status = MullZonePathStatus::GoingSubject;
+        path.terminal = subject;
+        return path;
+    }
+
+    dbref next = Zone(subject);
+    while (next != NOTHING)
+    {
+        path.terminal = next;
+        if (!Good_obj(next))
+        {
+            path.status = MullZonePathStatus::InvalidReference;
+            return path;
+        }
+        if (Going(next))
+        {
+            path.status = MullZonePathStatus::GoingReference;
+            return path;
+        }
+        if ((!isRoom(next) && !isThing(next)) ||
+            (accept_zone && !accept_zone(next)))
+        {
+            path.status = MullZonePathStatus::InvalidType;
+            return path;
+        }
+        if (next == subject)
+        {
+            path.status = MullZonePathStatus::Cycle;
+            return path;
+        }
+        // Bounded linear membership check: at most 32 entries, no database
+        // scan, allocation, lock evaluation or recursive permission check.
+        for (int i = 0; i < path.count; ++i)
+        {
+            if (path.ancestors[i] == next)
+            {
+                path.status = MullZonePathStatus::Cycle;
+                return path;
+            }
+        }
+        if (path.count == MULL_MAX_ZONE_ANCESTORS)
+        {
+            path.status = MullZonePathStatus::DepthLimit;
+            return path;
+        }
+        path.ancestors[path.count++] = next;
+        next = Zone(next);
+    }
+    path.terminal = NOTHING;
+    return path;
+}
+
 // This function releases:
 //
 //  1. comsys resources associated with an object.
