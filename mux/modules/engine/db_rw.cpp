@@ -500,7 +500,9 @@ static bool get_list(FILE *f, dbref i)
                 {
                     if (!(atr == A_MULL_IDENTITY
                           ? mull_identity_restore(i, pBufferUnicode, nBufferUnicode)
-                          : atr_add_raw_LEN(i, atr, pBufferUnicode, nBufferUnicode)))
+                          : atr == A_MULL_IDENTITY_COVERAGE
+                            ? mull_identity_restore_coverage(i, pBufferUnicode, nBufferUnicode)
+                            : atr_add_raw_LEN(i, atr, pBufferUnicode, nBufferUnicode)))
                     {
                         Log.tinyprintf(T("Failed writing attribute %d on object #%d during flatfile import." ENDLINE), atr, i);
                         return false;
@@ -1000,7 +1002,7 @@ dbref db_read(FILE *f, int *db_format, int *db_version, int *db_flags)
                         for (int iAttr = atr_head(iObject, &as); iAttr; iAttr = atr_next(&as))
                         {
                             if (  0 < iAttr
-                               && iAttr <= anum_alc_top && iAttr != A_MULL_IDENTITY)
+                               && iAttr <= anum_alc_top && !mull_identity_attr(iAttr))
                             {
                                 const char *pLatin1 = reinterpret_cast<const char *>(atr_get_raw(iObject, iAttr));
                                 if (nullptr != pLatin1)
@@ -1036,7 +1038,7 @@ dbref db_read(FILE *f, int *db_format, int *db_version, int *db_flags)
                         for (int iAttr = atr_head(iObject, &as); iAttr; iAttr = atr_next(&as))
                         {
                             if (  0 < iAttr
-                               && iAttr <= anum_alc_top && iAttr != A_MULL_IDENTITY)
+                               && iAttr <= anum_alc_top && !mull_identity_attr(iAttr))
                             {
                                 const UTF8 *pRaw = atr_get_raw(iObject, iAttr);
                                 if (nullptr != pRaw)
@@ -1182,7 +1184,7 @@ static bool db_write_object(FILE *f, dbref i, int db_format, int flags)
             size_t n = mux_ltoa(j, buf+1) + 1;
             buf[n++] = '\n';
             fwrite(buf, sizeof(UTF8), n, f);
-            if (j == A_MULL_IDENTITY || (((aowner == Owner(i)) || (aowner == NOTHING)) && !aflags))
+            if (mull_identity_attr(j) || (((aowner == Owner(i)) || (aowner == NOTHING)) && !aflags))
             {
                 putstring(f, abuf);
             }

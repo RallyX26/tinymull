@@ -216,7 +216,12 @@ constexpr int A_GMCP      = 233; // GMCP handler attribute
 constexpr int A_PROTECTNAME = 234; // Protected player names
 
 constexpr int A_MULL_IDENTITY = 235; // TinyMULL immutable object UUID (native only).
-// 236 - 239 unused
+constexpr int A_MULL_IDENTITY_COVERAGE = 236; // Sealed-world coverage marker on #0.
+constexpr bool mull_identity_attr(int atr)
+{
+    return atr == A_MULL_IDENTITY || atr == A_MULL_IDENTITY_COVERAGE;
+}
+// 237 - 239 unused
 
 constexpr int A_IDLETMOUT  = 240; /* Idle message timeout */
 constexpr int A_EXITFORMAT = 241;

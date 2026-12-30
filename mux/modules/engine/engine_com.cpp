@@ -1346,7 +1346,7 @@ MUX_RESULT CObjectInfo::AtrAddRaw(dbref obj, int attrnum, const UTF8 *value)
     {
         return MUX_E_INVALIDARG;
     }
-    if (attrnum == A_MULL_IDENTITY) return MUX_E_INVALIDARG;
+    if (mull_identity_attr(attrnum)) return MUX_E_INVALIDARG;
     atr_add_raw(obj, attrnum, value);
     return MUX_S_OK;
 }
@@ -1357,7 +1357,7 @@ MUX_RESULT CObjectInfo::AtrClr(dbref obj, int attrnum)
     {
         return MUX_E_INVALIDARG;
     }
-    if (attrnum == A_MULL_IDENTITY) return MUX_E_INVALIDARG;
+    if (mull_identity_attr(attrnum)) return MUX_E_INVALIDARG;
     atr_clr(obj, attrnum);
     return MUX_S_OK;
 }

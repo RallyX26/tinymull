@@ -896,6 +896,10 @@ bool mull_identity_valid(const UTF8 *value, size_t length);
 bool mull_identity_restore(dbref obj, const UTF8 *value, size_t length);
 bool mull_identity_allocate(dbref obj);
 dbref mull_identity_world_error();
+enum class MullIdentityCoverage { Unsealed, Sealed, Invalid };
+MullIdentityCoverage mull_identity_coverage();
+bool mull_identity_restore_coverage(dbref obj, const UTF8 *value, size_t length);
+bool mull_identity_seal(dbref &error);
 
 // M1.2c: bounded direct geographic membership, independent of Location.
 // NOTHING selects root REGIONs only (not all unzoned game objects).

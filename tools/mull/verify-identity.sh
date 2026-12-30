@@ -43,6 +43,8 @@ run() {
 }
 
 cat > setup.in <<'MUX'
+@mullidentity status
+@mullidentity migrate=0
 @pcreate IdentityOwner=pass
 think [setq(0,create(IdentityRoom,10,r))][attrib_set(#1/id_room,%q0)]
 think [setq(0,create(IdentityThing,10))][attrib_set(#1/id_thing,%q0)]
@@ -71,6 +73,8 @@ think MULL_ID_DESTROYED:[mullid(v(id_doomed))]
 MUX
 run < setup.in > setup.log 2>&1
 tr -d '\r' < setup.log > setup.normalized
+grep -Fxq 'MULL identity coverage: sealed.' setup.normalized
+grep -Fxq 'MULL identity coverage already sealed; migration refused.' setup.normalized
 uuid='[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
 id() {
     sed -n "s/^MULL_ID_$1://p" "$2"
@@ -95,8 +99,12 @@ think MULL_ID_CLONE:[mullid(v(id_clone))]
 think [setq(0,create(IdentityReplacement,10))][attrib_set(#1/id_replacement,%q0)]
 think MULL_ID_REUSED_REF:[v(id_replacement)]
 think MULL_ID_REUSED:[mullid(v(id_replacement))]
-@shutdown
 MUX
+# Force a migration fixture whose high slots cannot fit in the first page.
+for i in $(seq 1 34); do
+    printf 'think [create(IdentityMigrationRoom%02d,10,r)]\n' "$i" >> warm.in
+done
+printf '%s\n' '@shutdown' >> warm.in
 run < warm.in > warm.log 2>&1
 grep -Fq 'Warm-started from SQLite database' warm.log
 tr -d '\r' < warm.log > warm.normalized
@@ -109,24 +117,85 @@ done
 echo "MULL native identity warm reload and recycled dbref: passed"
 
 # Native dbconvert must preserve UUIDs without treating them as softcode.
-query='SELECT object,CAST(value AS TEXT) FROM attributes WHERE attrnum=235 ORDER BY object;'
+query='SELECT object,attrnum,CAST(value AS TEXT) FROM attributes WHERE attrnum IN (235,236) ORDER BY object,attrnum;'
 sqlite3 "$db" "$query" > original.ids
 [[ -s original.ids ]]
 timeout 90 "$BIN/dbconvert" -d "${db%.sqlite}" -u -o "$WORK/world.flat" > export.log 2>&1
 timeout 90 "$BIN/dbconvert" -d "$WORK/ids.d/copy" -l -i "$WORK/world.flat" > import.log 2>&1
 sqlite3 "$WORK/ids.d/copy.sqlite" "$query" > copy.ids
 diff -u original.ids copy.ids
+[[ $(sqlite3 "$WORK/ids.d/copy.sqlite" 'SELECT count(*) FROM attributes WHERE object=0 AND attrnum=236;') == 1 ]]
 echo "MULL native identity flatfile export/import: passed"
 
-# Legacy records without IDs remain explicitly unassigned; never silently
-# mint a replacement at read or startup. Test on the isolated original DB.
+# A new world is automatically sealed; removing an ID while retaining the
+# marker must fail closed. Don't regenerate the ID after an offline loss.
 sqlite3 "$db" 'DELETE FROM attributes WHERE object=0 AND attrnum=235;'
-printf '%s\n' 'think MULL_ID_LEGACY:[mullid(#0)]' '@shutdown' > legacy.in
+rc=0
+run --readonly < /dev/null > sealed-missing.log 2>&1 || rc=$?
+[[ $rc -eq 2 ]]
+grep -Fq 'Invalid MULL identity at object #0' sealed-missing.log
+[[ $(sqlite3 "$db" 'SELECT count(*) FROM attributes WHERE object=0 AND attrnum=235;') == 0 ]]
+echo "MULL sealed identity loss rejected without regeneration: passed"
+
+# Simulate a pre-coverage legacy world using the disposable fixture. Remove
+# the marker and a second ID beyond the first 32-slot page.
+high=$(sqlite3 "$db" 'SELECT max(object) FROM attributes WHERE attrnum=235;')
+[[ "$high" -ge 32 && "$high" -lt 64 ]]
+sqlite3 "$db" "DELETE FROM attributes WHERE (object=0 AND attrnum=236) OR (object=$high AND attrnum=235);"
+printf '%s\n' '@mullidentity status' 'think MULL_ID_LEGACY:[mullid(#0)]' '@shutdown' > legacy.in
 run --readonly < legacy.in > legacy.log 2>&1
 tr -d '\r' < legacy.log > legacy.normalized
+grep -Fxq 'MULL identity coverage: unsealed.' legacy.normalized
 grep -Fxq 'MULL_ID_LEGACY:#-1 MULL ID UNASSIGNED' legacy.normalized
 [[ $(sqlite3 "$db" 'SELECT count(*) FROM attributes WHERE object=0 AND attrnum=235;') == 0 ]]
 echo "MULL native identity legacy missing ID remains unassigned: passed"
+
+cat > first-page.in <<'MUX'
+@mullidentity migrate=-1
+@mullidentity migrate=0
+think MULL_ID_MIGRATED_ROOT:[mullid(#0)]
+@mullidentity seal
+@shutdown
+MUX
+run < first-page.in > first-page.log 2>&1
+tr -d '\r' < first-page.log > first-page.normalized
+grep -Fxq 'Usage: @mullidentity status|migrate=<cursor>|seal' first-page.normalized
+grep -Fxq 'MULL identity migration: scanned 32, assigned 1.' first-page.normalized
+grep -Fxq 'Next page: @mullidentity migrate=32' first-page.normalized
+grep -Fxq "MULL identity seal refused at #$high." first-page.normalized
+[[ $(id MIGRATED_ROOT first-page.normalized) =~ ^$uuid$ ]]
+[[ $(sqlite3 "$db" 'SELECT count(*) FROM attributes WHERE attrnum=236;') == 0 ]]
+cat > second-page.in <<'MUX'
+@mullidentity status
+@mullidentity migrate=0
+@mullidentity migrate=32
+think MULL_ID_MIGRATED_ROOT:[mullid(#0)]
+think MULL_ID_ROOM:[mullid(v(id_room))]
+@mullidentity seal
+@mullidentity migrate=0
+@shutdown
+MUX
+run < second-page.in > second-page.log 2>&1
+tr -d '\r' < second-page.log > second-page.normalized
+grep -Fq 'Warm-started from SQLite database' second-page.log
+grep -Fxq 'MULL identity coverage: unsealed.' second-page.normalized
+grep -Fxq 'MULL identity migration: scanned 32, assigned 0.' second-page.normalized
+grep -Eq '^MULL identity migration: scanned [0-9]+, assigned 1\.$' second-page.normalized
+grep -Fxq 'MULL identity coverage: sealed.' second-page.normalized
+grep -Fxq 'MULL identity coverage already sealed; migration refused.' second-page.normalized
+[[ $(id MIGRATED_ROOT second-page.normalized) == "$(id MIGRATED_ROOT first-page.normalized)" ]]
+[[ $(id ROOM second-page.normalized) == "$(id ROOM setup.normalized)" ]]
+[[ $(sqlite3 "$db" "SELECT count(*) FROM attributes WHERE attrnum=235 AND object IN (0,$high);") == 2 ]]
+[[ $(sqlite3 "$db" 'SELECT count(*) FROM attributes WHERE object=0 AND attrnum=236;') == 1 ]]
+echo "MULL bounded legacy migration, restart/resume, and explicit seal: passed"
+
+# Verify the persisted marker rather than only the in-process command output.
+printf '%s\n' '@mullidentity status' 'think MULL_ID_MIGRATED_ROOT:[mullid(#0)]' '@shutdown' > sealed-warm.in
+run --readonly < sealed-warm.in > sealed-warm.log 2>&1
+tr -d '\r' < sealed-warm.log > sealed-warm.normalized
+grep -Fxq 'MULL identity coverage: sealed.' sealed-warm.normalized
+[[ $(id MIGRATED_ROOT sealed-warm.normalized) == "$(id MIGRATED_ROOT first-page.normalized)" ]]
+echo "MULL coverage seal persists on warm restart: passed"
 
 # Reject duplicate persisted identities rather than silently replacing one.
 sqlite3 "$db" 'UPDATE attributes SET value=(SELECT value FROM attributes WHERE object=1 AND attrnum=235) WHERE object=(SELECT min(object) FROM attributes WHERE object>1 AND attrnum=235) AND attrnum=235;'
@@ -135,3 +204,13 @@ run --readonly < /dev/null > duplicate.log 2>&1 || rc=$?
 [[ $rc -eq 2 ]]
 grep -Fq 'Invalid MULL identity at object #' duplicate.log
 echo "MULL native identity duplicate persisted ID rejected: passed"
+
+# Malformed coverage is diagnosed before the UUID scan. The marker is never
+# silently downgraded to an unsealed world.
+sqlite3 "$db" "UPDATE attributes SET value=X'3200' WHERE object=0 AND attrnum=236;"
+rc=0
+run --readonly < /dev/null > invalid-marker.log 2>&1 || rc=$?
+[[ $rc -eq 2 ]]
+grep -Fq 'Invalid MULL identity at object #0' invalid-marker.log
+[[ $(sqlite3 "$db" 'SELECT hex(value) FROM attributes WHERE object=0 AND attrnum=236;') == 3200 ]]
+echo "MULL invalid persisted coverage marker rejected: passed"
