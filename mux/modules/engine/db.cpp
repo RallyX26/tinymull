@@ -27,7 +27,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <unordered_map>
-#include <unordered_set>
 #include <string>
 using namespace std;
 
@@ -2177,7 +2176,7 @@ bool atr_clr(dbref thing, int atr)
 
 // UUIDs are identifiers, not authorization credentials. SQLite's OS-seeded
 // random generator is already available in every supported engine build.
-static std::unordered_set<std::string> s_mull_identities;
+static std::unordered_map<std::string, dbref> s_mull_identities;
 
 bool mull_identity_valid(const UTF8 *value, size_t length)
 {
@@ -2200,6 +2199,26 @@ bool mull_identity_valid(const UTF8 *value, size_t length)
     return value[14] == '4' &&
            (value[19] == '8' || value[19] == '9' ||
             value[19] == 'a' || value[19] == 'b');
+}
+
+// Resolve through the native index, but never trust an index hit alone.
+// A failed teardown or a recycled slot must not resolve somebody else's ID.
+dbref mull_identity_lookup(const UTF8 *value, size_t length)
+{
+    if (!mull_identity_valid(value, length)) return NOTHING;
+    const std::string id(reinterpret_cast<const char *>(value), length);
+    const auto it = s_mull_identities.find(id);
+    if (it == s_mull_identities.end()) return NOTHING;
+    const dbref obj = it->second;
+    if (!Good_obj(obj) || Going(obj)) return NOTHING;
+    size_t stored_length;
+    const UTF8 *stored = atr_get_raw_LEN(obj, A_MULL_IDENTITY, &stored_length);
+    if (!stored || stored_length != length ||
+        memcmp(stored, id.data(), length) != 0)
+    {
+        return NOTHING;
+    }
+    return obj;
 }
 
 static void mull_identity_generate(UTF8 (&value)[37])
@@ -2242,7 +2261,7 @@ bool mull_identity_restore(dbref obj, const UTF8 *value, size_t length)
         return false;
     }
     attr_mod_count_inc(obj, A_MULL_IDENTITY);
-    s_mull_identities.insert(id);
+    s_mull_identities.emplace(id, obj);
     return true;
 }
 
@@ -2299,7 +2318,7 @@ bool mull_identity_restore_coverage(dbref obj, const UTF8 *value, size_t length)
 // seal attempt cannot leave collision detection with a partially built index.
 static dbref mull_identity_audit(bool require_coverage)
 {
-    std::unordered_set<std::string> seen;
+    std::unordered_map<std::string, dbref> seen;
     for (dbref obj = 0; obj < mudstate.db_top; ++obj)
     {
         if (!Good_obj(obj)) continue;
@@ -2315,7 +2334,7 @@ static dbref mull_identity_audit(bool require_coverage)
             continue;
         }
         if (!mull_identity_valid(value, length) ||
-            !seen.emplace(reinterpret_cast<const char *>(value), length).second)
+            !seen.emplace(std::string(reinterpret_cast<const char *>(value), length), obj).second)
         {
             return obj;
         }
@@ -2749,7 +2768,12 @@ void atr_free(dbref thing)
         {
             const UTF8 *value = atr_get_raw(thing, atr);
             const std::string id = value ? reinterpret_cast<const char *>(value) : "";
-            if (atr_clr_impl(thing, atr)) s_mull_identities.erase(id);
+            if (atr_clr_impl(thing, atr))
+            {
+                const auto it = s_mull_identities.find(id);
+                if (it != s_mull_identities.end() && it->second == thing)
+                    s_mull_identities.erase(it);
+            }
         }
         else
         {

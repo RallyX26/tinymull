@@ -4162,6 +4162,41 @@ static FUNCTION(fun_mullid)
     }
 }
 
+// UUIDs identify objects; possession of one never grants permission.
+static FUNCTION(fun_mullref)
+{
+    UNUSED_PARAMETER(fp);
+    UNUSED_PARAMETER(caller);
+    UNUSED_PARAMETER(enactor);
+    UNUSED_PARAMETER(eval);
+    UNUSED_PARAMETER(nfargs);
+    UNUSED_PARAMETER(cargs);
+    UNUSED_PARAMETER(ncargs);
+    if (!Good_obj(executor) || !Wizard(executor))
+    {
+        safe_noperm(buff, bufc);
+        return;
+    }
+    if (mull_identity_coverage() != MullIdentityCoverage::Sealed)
+    {
+        safe_str(S_("#-1 MULL IDENTITY NOT SEALED"), buff, bufc);
+        return;
+    }
+    const size_t length = strlen(reinterpret_cast<const char *>(fargs[0]));
+    if (!mull_identity_valid(fargs[0], length))
+    {
+        safe_str(S_("#-1 INVALID MULL ID"), buff, bufc);
+        return;
+    }
+    const dbref obj = mull_identity_lookup(fargs[0], length);
+    if (obj == NOTHING)
+    {
+        safe_str(S_("#-1 MULL ID NOT FOUND"), buff, bufc);
+        return;
+    }
+    safe_tprintf_str(buff, bufc, T("#%d"), obj);
+}
+
 // Explicit #1 maintenance command. A fixed slot budget bounds allocation
 // work per invocation; seal is an intentional one-time full-world audit.
 void do_mullidentity(dbref executor, dbref caller, dbref enactor, int eval,
@@ -4280,8 +4315,8 @@ static const char *mull_object_kind(dbref obj)
 // Native creation time is an identity hint, not a permanent MULL ID:
 // old/imported objects may have no timestamp, and a recycled dbref can
 // be reused within the same timestamp resolution.
-static void mull_append_ref(std::string &out, dbref obj,
-                            bool destination = false)
+static bool mull_append_ref(std::string &out, dbref obj,
+                            bool destination = false, bool with_identity = false)
 {
     out += "{\"dbref\":";
     out += std::to_string(obj);
@@ -4319,21 +4354,64 @@ static void mull_append_ref(std::string &out, dbref obj,
         {
             out += std::to_string(created);
         }
+        if (with_identity)
+        {
+            size_t length;
+            const UTF8 *value = atr_get_raw_LEN(obj, A_MULL_IDENTITY, &length);
+            if (!mull_identity_valid(value, length)) return false;
+            const std::string id(reinterpret_cast<const char *>(value), length);
+            if (mull_identity_lookup(reinterpret_cast<const UTF8 *>(id.data()), id.size()) != obj)
+                return false;
+            out += ",\"uuid\":\"";
+            out += id;
+            out += "\"";
+        }
         out += "}";
-        return;
+        return true;
     }
-    out += "\"}";
+    out += "\"";
+    if (with_identity) out += ",\"uuid\":null";
+    out += "}";
+    return true;
 }
 
-static FUNCTION(fun_mulltopology)
+// One record builder serves both schemas without changing schema 1 output.
+static bool mull_append_topology_record(std::string &page, dbref obj,
+                                        bool with_identity)
 {
-    UNUSED_PARAMETER(fp);
-    UNUSED_PARAMETER(caller);
-    UNUSED_PARAMETER(enactor);
-    UNUSED_PARAMETER(eval);
-    UNUSED_PARAMETER(nfargs);
-    UNUSED_PARAMETER(cargs);
-    UNUSED_PARAMETER(ncargs);
+    page += "{\"id\":";
+    if (!mull_append_ref(page, obj, false, with_identity)) return false;
+
+    const dbref zone = Zone(obj);
+    page += ",\"zone\":";
+    if (!mull_append_ref(page, zone, false, with_identity)) return false;
+    page += ",\"zone_parent\":";
+    if (Good_obj(zone) && !Going(zone))
+    {
+        if (!mull_append_ref(page, Zone(zone), false, with_identity)) return false;
+    }
+    else
+    {
+        page += "null";
+    }
+
+    if (isExit(obj))
+    {
+        // Native Exits(exit) is the source; Location(exit) is the destination.
+        // Room Location is not regional containment.
+        page += ",\"source\":";
+        if (!mull_append_ref(page, Exits(obj), false, with_identity)) return false;
+        page += ",\"destination\":";
+        if (!mull_append_ref(page, Location(obj), true, with_identity)) return false;
+    }
+    page += "}";
+    return true;
+}
+
+static void mull_topology_page(dbref executor, const UTF8 *cursor_arg,
+                               const UTF8 *limit_arg, UTF8 *buff, UTF8 **bufc,
+                               bool with_identity)
+{
 
     // Defense in depth: this is not a player-visible mapping function.
     if (!Good_obj(executor) || !Wizard(executor))
@@ -4342,11 +4420,17 @@ static FUNCTION(fun_mulltopology)
         return;
     }
 
-    constexpr int kMaxSlots = 32;
+    if (with_identity && mull_identity_coverage() != MullIdentityCoverage::Sealed)
+    {
+        safe_str(S_("#-1 MULL IDENTITY NOT SEALED"), buff, bufc);
+        return;
+    }
+    // Schema 2 contains more data per record; conservatively bound its pages.
+    const int maxSlots = with_identity ? 8 : 32;
     const int dbTop = mudstate.db_top;
     int cursor, limit;
-    if (!mull_parse_uint(fargs[0], dbTop, cursor) ||
-        !mull_parse_uint(fargs[1], kMaxSlots, limit) || 0 == limit)
+    if (!mull_parse_uint(cursor_arg, dbTop, cursor) ||
+        !mull_parse_uint(limit_arg, maxSlots, limit) || 0 == limit)
     {
         safe_str(S_("#-1 INVALID TOPOLOGY PAGE"), buff, bufc);
         return;
@@ -4356,7 +4440,9 @@ static FUNCTION(fun_mulltopology)
     const int remainingSlots = dbTop - cursor;
     const int end = cursor + (remainingSlots < limit ? remainingSlots : limit);
 
-    std::string page = "{\"schema\":1,\"cursor\":";
+    std::string page = with_identity
+        ? "{\"schema\":2,\"coverage\":\"sealed\",\"cursor\":"
+        : "{\"schema\":1,\"cursor\":";
     page += std::to_string(cursor);
     page += ",\"next\":";
     page += end < dbTop ? std::to_string(end) : "null";
@@ -4368,7 +4454,8 @@ static FUNCTION(fun_mulltopology)
     for (dbref obj = cursor; obj < end; ++obj)
     {
         if (!Good_obj(obj) || Going(obj) ||
-            (!isRoom(obj) && !isExit(obj)))
+            (!isRoom(obj) && !isExit(obj) &&
+             !(with_identity && mull_is_region(obj))))
         {
             continue;
         }
@@ -4377,32 +4464,11 @@ static FUNCTION(fun_mulltopology)
             page += ",";
         }
         first = false;
-        page += "{\"id\":";
-        mull_append_ref(page, obj);
-
-        const dbref zone = Zone(obj);
-        page += ",\"zone\":";
-        mull_append_ref(page, zone);
-        page += ",\"zone_parent\":";
-        if (Good_obj(zone) && !Going(zone))
+        if (!mull_append_topology_record(page, obj, with_identity))
         {
-            mull_append_ref(page, Zone(zone));
+            safe_str(S_("#-1 INVALID MULL ID"), buff, bufc);
+            return;
         }
-        else
-        {
-            page += "null";
-        }
-
-        if (isExit(obj))
-        {
-            // Native Exits(exit) is the source; Location(exit) is the
-            // destination. Room Location is not regional containment.
-            page += ",\"source\":";
-            mull_append_ref(page, Exits(obj));
-            page += ",\"destination\":";
-            mull_append_ref(page, Location(obj), true);
-        }
-        page += "}";
     }
     page += "]}";
 
@@ -4414,6 +4480,30 @@ static FUNCTION(fun_mulltopology)
         return;
     }
     safe_str(reinterpret_cast<const UTF8 *>(page.c_str()), buff, bufc);
+}
+
+static FUNCTION(fun_mulltopology)
+{
+    UNUSED_PARAMETER(fp);
+    UNUSED_PARAMETER(caller);
+    UNUSED_PARAMETER(enactor);
+    UNUSED_PARAMETER(eval);
+    UNUSED_PARAMETER(nfargs);
+    UNUSED_PARAMETER(cargs);
+    UNUSED_PARAMETER(ncargs);
+    mull_topology_page(executor, fargs[0], fargs[1], buff, bufc, false);
+}
+
+static FUNCTION(fun_mulltopology2)
+{
+    UNUSED_PARAMETER(fp);
+    UNUSED_PARAMETER(caller);
+    UNUSED_PARAMETER(enactor);
+    UNUSED_PARAMETER(eval);
+    UNUSED_PARAMETER(nfargs);
+    UNUSED_PARAMETER(cargs);
+    UNUSED_PARAMETER(ncargs);
+    mull_topology_page(executor, fargs[0], fargs[1], buff, bufc, true);
 }
 
 // TinyMULL change (2026-12-29), issue #3: privileged diagnostic of native
@@ -16503,8 +16593,10 @@ static FUN builtin_function_list[] =
     {T("MTIME"),       fun_mtime,      MAX_ARG, 0,       1,         0, CA_PUBLIC},
     {T("MUDNAME"),     fun_mudname,    MAX_ARG, 0,       0,         0, CA_PUBLIC},
     {T("MULLID"),       fun_mullid,       MAX_ARG, 1, 1,     0, CA_WIZARD},
+    {T("MULLREF"),      fun_mullref,      MAX_ARG, 1, 1,     0, CA_WIZARD},
     {T("MULLREGIONMEMBERS"), fun_mullregionmembers, MAX_ARG, 3, 3,     0, CA_WIZARD},
     {T("MULLTOPOLOGY"), fun_mulltopology, MAX_ARG, 2,       2,         0, CA_WIZARD},
+    {T("MULLTOPOLOGY2"), fun_mulltopology2, MAX_ARG, 2,     2,         0, CA_WIZARD},
     {T("MULLZONEPATH"), fun_mullzonepath, MAX_ARG, 1,       1,         0, CA_WIZARD},
     {T("MUL"),         fun_mul,        MAX_ARG, 1, MAX_ARG,         0, CA_PUBLIC},
     {T("MUNGE"),       fun_munge,      MAX_ARG, 3,       4,         0, CA_PUBLIC},
