@@ -4123,6 +4123,45 @@ static bool mull_parse_uint(const UTF8 *text, int maximum, int &value)
     return true;
 }
 
+// Strict explicit native reference; no fuzzy name or timestamp matching.
+static FUNCTION(fun_mullid)
+{
+    UNUSED_PARAMETER(fp);
+    UNUSED_PARAMETER(caller);
+    UNUSED_PARAMETER(enactor);
+    UNUSED_PARAMETER(eval);
+    UNUSED_PARAMETER(nfargs);
+    UNUSED_PARAMETER(cargs);
+    UNUSED_PARAMETER(ncargs);
+    if (!Good_obj(executor) || !Wizard(executor))
+    {
+        safe_noperm(buff, bufc);
+        return;
+    }
+    int obj;
+    if (fargs[0][0] != '#' ||
+        !mull_parse_uint(fargs[0] + 1, mudstate.db_top - 1, obj) ||
+        !Good_obj(obj) || Going(obj))
+    {
+        safe_str(S_("#-1 INVALID MULL OBJECT"), buff, bufc);
+        return;
+    }
+    size_t length;
+    const UTF8 *value = atr_get_raw_LEN(obj, A_MULL_IDENTITY, &length);
+    if (!value)
+    {
+        safe_str(S_("#-1 MULL ID UNASSIGNED"), buff, bufc);
+    }
+    else if (!mull_identity_valid(value, length))
+    {
+        safe_str(S_("#-1 INVALID MULL ID"), buff, bufc);
+    }
+    else
+    {
+        safe_str(value, buff, bufc);
+    }
+}
+
 static const char *mull_object_kind(dbref obj)
 {
     switch (Typeof(obj))
@@ -16360,6 +16399,7 @@ static FUN builtin_function_list[] =
     {T("MOTD"),        fun_motd,       MAX_ARG, 0,       0,         0, CA_PUBLIC},
     {T("MTIME"),       fun_mtime,      MAX_ARG, 0,       1,         0, CA_PUBLIC},
     {T("MUDNAME"),     fun_mudname,    MAX_ARG, 0,       0,         0, CA_PUBLIC},
+    {T("MULLID"),       fun_mullid,       MAX_ARG, 1, 1,     0, CA_WIZARD},
     {T("MULLREGIONMEMBERS"), fun_mullregionmembers, MAX_ARG, 3, 3,     0, CA_WIZARD},
     {T("MULLTOPOLOGY"), fun_mulltopology, MAX_ARG, 2,       2,         0, CA_WIZARD},
     {T("MULLZONEPATH"), fun_mullzonepath, MAX_ARG, 1,       1,         0, CA_WIZARD},

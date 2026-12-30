@@ -179,6 +179,7 @@ think [attrib_set(MullInspectMortal/probe_region,get(test_mull_regioninspect_fn/
 &run_regioninspect_probe MullInspectMortal=
   &roots_probe me=[mullregionmembers(roots,0,1)];
   &region_probe me=[mullregionmembers(v(probe_region),0,1)];
+  &identity_probe me=[mullid(#1)];
   @notify me
 -
 &tr.tc000 test_mull_regioninspect_fn=
@@ -314,7 +315,8 @@ think [attrib_set(MullInspectMortal/probe_region,get(test_mull_regioninspect_fn/
     setr(0,
       [strmatch(get(MullInspectMortal/roots_probe),#-1 PERMISSION DENIED)]
       [strmatch(get(MullInspectMortal/region_probe),#-1 PERMISSION DENIED)]
-    ),11
+      [strmatch(get(MullInspectMortal/identity_probe),#-1 PERMISSION DENIED)]
+    ),111
   )=
   {
     @log smoke=TC005: MULL REGION inspection mortal queries denied. Succeeded.;

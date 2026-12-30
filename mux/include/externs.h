@@ -891,6 +891,11 @@ bool mull_region_raw_flags_allowed(dbref obj, int word, FLAG flags);
 bool mull_region_flag_change_allowed(dbref target, dbref executor, bool reset);
 bool mull_region_rezone_allowed(dbref subject, dbref zone, dbref executor);
 dbref mull_region_world_error();
+// MULL immutable identity; restore is restricted to native flatfile loading.
+bool mull_identity_valid(const UTF8 *value, size_t length);
+bool mull_identity_restore(dbref obj, const UTF8 *value, size_t length);
+bool mull_identity_allocate(dbref obj);
+dbref mull_identity_world_error();
 
 // M1.2c: bounded direct geographic membership, independent of Location.
 // NOTHING selects root REGIONs only (not all unzoned game objects).
