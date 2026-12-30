@@ -1,6 +1,6 @@
 # M1.3b2 — identity-aware read boundary
 
-Status: implementation pending both engine CI lanes. M1.3b1 merged in PR #13.
+Status: merged in PR #14 after CI run #20 passed both engine lanes. M1.3b1 merged in PR #13.
 
 ## Native probes
 

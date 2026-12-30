@@ -31,8 +31,10 @@ Milestones are ordered engineering gates, not promises of specific dates.
 - [x] M1.2c: [REGION administrative inspection and virtual visits](region-inspection.md), PR #11 merged after run #14 verified both CI lanes (issue #3).
 - [x] M1.3a: [native object UUID allocation and read probe](object-identities.md), PR #12 merged after [run #16](https://github.com/RallyX26/tinymull/actions/runs/52792606013) verified both engine configurations and all identity lifecycle gates.
 - [x] M1.3b1: [bounded explicit legacy migration and persistent coverage seal](identity-migration.md), PR #13 merged after [run #18](https://github.com/RallyX26/tinymull/actions/runs/52819559588) verified both configurations and all nine identity/migration gates.
-- [ ] M1.3b2: [versioned topology identity contract and reverse lookup](topology-identity.md), pending both engine CI configurations.
-- [ ] Revisions and typed mutation boundary.
+- [x] M1.3b2: [versioned topology identity contract and reverse lookup](topology-identity.md), PR #14 merged after [run #20](https://github.com/RallyX26/tinymull/actions/runs/52822495528) verified both engine configurations.
+- [ ] M1.4a: [room membership revisions and typed read-only preflight](room-revisions.md), pending both CI configurations.
+- [ ] M1.4b: verified durable compare-and-set mutation for room membership, including database failure and routing invalidation.
+- [ ] Authenticated Director boundary and deterministic fake Director integration.
 
 ## Initial vertical slice
 

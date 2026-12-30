@@ -51,6 +51,8 @@ think [attrib_set(test_mull_topology_fn/exit_ba,lastcreate(me,e))]
   &mull_probe me=[mulltopology(0,1)];
   &mull_probe2 me=[mulltopology2(0,1)];
   &mull_ref_probe me=[mullref(00000000-0000-4000-8000-000000000000)];
+  &mull_rev_probe me=[mullroomrevision(00000000-0000-4000-8000-000000000000)];
+  &mull_check_probe me=[mullroomzonecheck(00000000-0000-4000-8000-000000000000,bogus,none)];
   @notify me
 -
 # Test helpers: select exactly one dbref slot and retrieve a record field
@@ -175,14 +177,16 @@ think [attrib_set(test_mull_topology_fn/exit_ba,lastcreate(me,e))]
   @if cand(
     strmatch(get(MullTopologyMortal/mull_probe),#-1 PERMISSION DENIED),
     strmatch(get(MullTopologyMortal/mull_probe2),#-1 PERMISSION DENIED),
-    strmatch(get(MullTopologyMortal/mull_ref_probe),#-1 PERMISSION DENIED)
+    strmatch(get(MullTopologyMortal/mull_ref_probe),#-1 PERMISSION DENIED),
+    strmatch(get(MullTopologyMortal/mull_rev_probe),#-1 PERMISSION DENIED),
+    strmatch(get(MullTopologyMortal/mull_check_probe),#-1 PERMISSION DENIED)
   )=
   {
     @log smoke=TC005: mortal topology query denied. Succeeded.;
     @trig me/tr.done
   },
   {
-    @log smoke=TC005: mortal topology query denied. Failed ([get(MullTopologyMortal/mull_probe)] [get(MullTopologyMortal/mull_probe2)] [get(MullTopologyMortal/mull_ref_probe)]).;
+    @log smoke=TC005: mortal topology query denied. Failed ([get(MullTopologyMortal/mull_probe)] [get(MullTopologyMortal/mull_probe2)] [get(MullTopologyMortal/mull_ref_probe)] [get(MullTopologyMortal/mull_rev_probe)] [get(MullTopologyMortal/mull_check_probe)]).;
     @trig me/tr.done
   }
 -

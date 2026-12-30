@@ -2238,6 +2238,29 @@ static void mull_identity_generate(UTF8 (&value)[37])
     value[j] = '\0';
 }
 
+// Revision tokens are deliberately not persistent: restart/teardown rotates
+// the epoch, and the object's UUID guards recycled dbrefs. Assign a new
+// sequence only when a live room's direct zone changes (including ABA).
+static std::string s_mull_room_epoch;
+static uint64_t s_mull_room_sequence = 0;
+static std::unordered_map<dbref, uint64_t> s_mull_room_stamps;
+
+static void mull_room_revisions_reset()
+{
+    s_mull_room_epoch.clear();
+    s_mull_room_sequence = 0;
+    s_mull_room_stamps.clear();
+}
+
+static void mull_room_zone_changed(dbref room)
+{
+    if (s_mull_room_sequence == UINT64_MAX)
+    {
+        mull_room_revisions_reset(); // Never wrap within the same epoch.
+    }
+    s_mull_room_stamps[room] = ++s_mull_room_sequence;
+}
+
 // Dedicated writer, not callable through raw attribute COM/softcode APIs.
 // Bypass user attribute quota: this is mandatory engine metadata.
 bool mull_identity_restore(dbref obj, const UTF8 *value, size_t length)
@@ -3164,6 +3187,7 @@ void db_free(void)
     //
     name_index_invalidate_all();
     s_mull_identities.clear();
+    mull_room_revisions_reset();
 
 #ifdef SELFCHECK
     delete_all_player_names();
@@ -3954,6 +3978,96 @@ bool mull_region_rezone_allowed(dbref subject, dbref zone, dbref executor)
     return true;
 }
 
+// Resolve and copy each UUID before another attribute lookup can invalidate
+// its storage. Never issue a token for an unverified object.
+static bool mull_room_revision_id(dbref obj, std::string &value)
+{
+    size_t length;
+    const UTF8 *id = atr_get_raw_LEN(obj, A_MULL_IDENTITY, &length);
+    if (!id || !mull_identity_valid(id, length))
+    {
+        return false;
+    }
+    value.assign(reinterpret_cast<const char *>(id), length);
+    return mull_identity_lookup(reinterpret_cast<const UTF8 *>(value.data()),
+        value.size()) == obj;
+}
+
+bool mull_room_revision(dbref room, UTF8 (&token)[MULL_ROOM_REVISION_SIZE])
+{
+    if (mull_identity_coverage() != MullIdentityCoverage::Sealed ||
+        room == 0 || !Good_obj(room) || Going(room) || !isRoom(room))
+    {
+        return false;
+    }
+    const MullZonePath path = mull_zone_ancestry(room, mull_inspectable_region);
+    if (path.status != MullZonePathStatus::Ok)
+    {
+        return false; // Includes legacy and corrupt region chains.
+    }
+    std::string room_id, region_id = "none";
+    if (!mull_room_revision_id(room, room_id) ||
+        (Zone(room) != NOTHING && !mull_room_revision_id(Zone(room), region_id)))
+    {
+        return false;
+    }
+    if (s_mull_room_epoch.empty())
+    {
+        UTF8 epoch[37];
+        mull_identity_generate(epoch);
+        s_mull_room_epoch.assign(reinterpret_cast<const char *>(epoch));
+    }
+    const auto it = s_mull_room_stamps.find(room);
+    const uint64_t revision = it == s_mull_room_stamps.end() ? 0 : it->second;
+    const std::string value = s_mull_room_epoch + "/" + room_id + "/" +
+        std::to_string(revision) + "/" + region_id;
+    if (value.size() >= sizeof token)
+    {
+        return false;
+    }
+    memcpy(token, value.c_str(), value.size() + 1);
+    return true;
+}
+
+MullRoomZoneCheck mull_room_zone_check(dbref executor, dbref room,
+    const UTF8 *expected, dbref destination)
+{
+    if (!Good_obj(executor) || !God(executor) || !mudconf.have_zones)
+    {
+        return MullRoomZoneCheck::Forbidden;
+    }
+    UTF8 current[MULL_ROOM_REVISION_SIZE];
+    if (!mull_room_revision(room, current))
+    {
+        return MullRoomZoneCheck::InvalidRoom;
+    }
+    if (!expected || strcmp(reinterpret_cast<const char *>(expected),
+                            reinterpret_cast<const char *>(current)) != 0)
+    {
+        return MullRoomZoneCheck::Stale;
+    }
+    if (destination != NOTHING &&
+        (!mull_inspectable_region(destination) ||
+         mull_zone_ancestry(destination, mull_inspectable_region).status != MullZonePathStatus::Ok))
+    {
+        return MullRoomZoneCheck::InvalidDestination;
+    }
+    if (!mull_region_rezone_allowed(room, destination, executor))
+    {
+        return MullRoomZoneCheck::Forbidden;
+    }
+    // Native @chzone also strips flags and powers. A future single-field
+    // compare-and-set must not silently bypass those side effects.
+    if ((Flags(room) & mudconf.stripped_flags.word[FLAG_WORD1]) ||
+        (Flags2(room) & mudconf.stripped_flags.word[FLAG_WORD2]) ||
+        (Flags3(room) & mudconf.stripped_flags.word[FLAG_WORD3]) ||
+        Powers(room) || Powers2(room))
+    {
+        return MullRoomZoneCheck::Unsafe;
+    }
+    return MullRoomZoneCheck::Ready;
+}
+
 // Check loaded native databases before the usual reference-repair pass can
 // silently reinterpret an invalid REGION tree. No writes or lock evaluation.
 dbref mull_region_world_error()
@@ -4075,6 +4189,10 @@ void s_Location(dbref t, dbref n)
 
 void s_Zone(dbref t, dbref n)
 {
+    if (Good_obj(t) && isRoom(t) && db[t].zone != n)
+    {
+        mull_room_zone_changed(t);
+    }
     db[t].zone = n;
     if (SQLITE_WRITABLE())
     {

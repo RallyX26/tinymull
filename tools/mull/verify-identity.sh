@@ -72,6 +72,32 @@ think MULL_ID_REF_PLAYER:[mullref(mullid(num(*IdentityOwner)))]
 think MULL_ID_PLAYER_REF:[num(*IdentityOwner)]
 think MULL_ID_REF_INVALID:[mullref(bogus)]
 think MULL_ID_REF_UNKNOWN:[mullref(00000000-0000-4000-8000-000000000000)]
+think [attrib_set(#1/id_initial_revision,mullroomrevision(mullid(v(id_room))))]
+think MULL_REV_INITIAL:[v(id_initial_revision)]
+think MULL_REV_CHECK:[mullroomzonecheck(mullid(v(id_room)),v(id_initial_revision),none)]
+think MULL_REV_CHECK_REGION:[mullroomzonecheck(mullid(v(id_room)),v(id_initial_revision),mullid(v(id_region)))]
+think MULL_REV_BAD_DEST:[mullroomzonecheck(mullid(v(id_room)),v(id_initial_revision),mullid(v(id_thing)))]
+think MULL_REV_UNKNOWN_DEST:[mullroomzonecheck(mullid(v(id_room)),v(id_initial_revision),00000000-0000-4000-8000-000000000000)]
+think MULL_REV_ROOT:[mullroomrevision(mullid(#0))]
+think MULL_REV_AFTER_CHECK:[mullroomrevision(mullid(v(id_room)))]
+@chzone [v(id_room)]=[v(id_region)]
+think MULL_REV_NOOP:[mullroomrevision(mullid(v(id_room)))]
+think [setq(0,create(IdentityOtherRoom,10,r))][attrib_set(#1/id_other_room,%q0)]
+@chzone [v(id_other_room)]=[v(id_region)]
+think MULL_REV_UNRELATED:[mullroomrevision(mullid(v(id_room)))]
+@chzone [v(id_room)]=none
+think MULL_REV_DETACHED:[mullroomrevision(mullid(v(id_room)))]
+think MULL_REV_STALE:[mullroomzonecheck(mullid(v(id_room)),v(id_initial_revision),mullid(v(id_region)))]
+@chzone [v(id_room)]=[v(id_region)]
+think MULL_REV_ABA:[mullroomzonecheck(mullid(v(id_room)),v(id_initial_revision),none)]
+think [attrib_set(#1/id_final_revision,mullroomrevision(mullid(v(id_room))))]
+think MULL_REV_FINAL:[v(id_final_revision)]
+think MULL_REV_CURRENT:[mullroomzonecheck(mullid(v(id_room)),v(id_final_revision),none)]
+@chzone [v(id_other_room)]=none
+think [setq(0,create(IdentityLegacyRoom,10,r))][attrib_set(#1/id_legacy_room,%q0)]
+@chzone [v(id_legacy_room)]=[v(id_other_room)]
+think MULL_REV_LEGACY_ROOM:[mullroomrevision(mullid(v(id_legacy_room)))]
+think MULL_REV_LEGACY_MASTER:[mullroomzonecheck(mullid(v(id_other_room)),mullroomrevision(mullid(v(id_other_room))),mullid(v(id_region)))]
 think MULL_TOPO_ROOM:[mulltopology2(mid(v(id_room),1,20),1)]
 think MULL_TOPO_REGION:[mulltopology2(mid(v(id_region),1,20),1)]
 think MULL_TOPO_LINKED:[mulltopology2(mid(v(id_exit),1,20),1)]
@@ -113,6 +139,33 @@ done
 grep -Fxq 'MULL_ID_BAD:#-1 INVALID MULL OBJECT' setup.normalized
 grep -Fxq 'MULL_ID_DESTROYED:#-1 INVALID MULL OBJECT' setup.normalized
 echo "MULL native identity create, clone, edits and destruction: passed"
+rev() {
+    sed -n "s/^MULL_REV_$1://p" "$2"
+}
+initial=$(rev INITIAL setup.normalized)
+final=$(rev FINAL setup.normalized)
+detached=$(rev DETACHED setup.normalized)
+[[ "$initial" =~ ^$uuid/$uuid/[0-9]+/$uuid$ ]]
+[[ "$final" =~ ^$uuid/$uuid/[0-9]+/$uuid$ ]]
+[[ "$detached" =~ ^$uuid/$uuid/[0-9]+/none$ ]]
+[[ "$initial" != "$final" && "$detached" != "$initial" && "$detached" != "$final" ]]
+for key in AFTER_CHECK NOOP UNRELATED; do
+    [[ $(rev "$key" setup.normalized) == "$initial" ]]
+done
+for key in CHECK CHECK_REGION CURRENT; do
+    grep -Fxq "MULL_REV_$key:1" setup.normalized
+done
+for key in BAD_DEST UNKNOWN_DEST; do
+    grep -Fxq "MULL_REV_$key:#-1 INVALID MULL REGION" setup.normalized
+done
+for key in STALE ABA; do
+    grep -Fxq "MULL_REV_$key:#-1 STALE MULL REVISION" setup.normalized
+done
+for key in ROOT LEGACY_ROOM; do
+    grep -Fxq "MULL_REV_$key:#-1 INVALID MULL ROOM" setup.normalized
+done
+grep -Fxq 'MULL_REV_LEGACY_MASTER:#-1 MULL REGION ASSIGNMENT FORBIDDEN' setup.normalized
+echo "MULL room revisions and read-only typed preflight, native edits and ABA: passed"
 [[ $(id REF_ROOM setup.normalized) == "$(id ROOM_REF setup.normalized)" ]]
 [[ $(id REF_PLAYER setup.normalized) == "$(id PLAYER_REF setup.normalized)" ]]
 grep -Fxq 'MULL_ID_REF_INVALID:#-1 INVALID MULL ID' setup.normalized
@@ -176,6 +229,9 @@ think MULL_ID_REUSED_REF:[v(id_replacement)]
 think MULL_ID_REUSED:[mullid(v(id_replacement))]
 think MULL_ID_REF_REUSED:[mullref(mullid(v(id_replacement)))]
 think MULL_ID_REF_RETIRED:[mullref(v(id_doomed_uuid))]
+think MULL_REV_WARM:[mullroomrevision(mullid(v(id_room)))]
+think MULL_REV_OLD_EPOCH:[mullroomzonecheck(mullid(v(id_room)),v(id_final_revision),none)]
+think MULL_REV_WARM_CHECK:[mullroomzonecheck(mullid(v(id_room)),mullroomrevision(mullid(v(id_room))),none)]
 think MULL_ID_REF_ROOM:[mullref(mullid(v(id_room)))]
 think MULL_TOPO_ROOM:[mulltopology2(mid(v(id_room),1,20),1)]
 think MULL_TOPO_REGION:[mulltopology2(mid(v(id_region),1,20),1)]
@@ -196,6 +252,12 @@ done
 [[ $(id REUSED warm.normalized) =~ ^$uuid$ ]]
 [[ $(id REUSED warm.normalized) != "$(id DOOMED setup.normalized)" ]]
 echo "MULL native identity warm reload and recycled dbref: passed"
+warm=$(rev WARM warm.normalized)
+[[ "$warm" =~ ^$uuid/$uuid/[0-9]+/$uuid$ ]]
+[[ "${warm%%/*}" != "${final%%/*}" ]]
+grep -Fxq 'MULL_REV_OLD_EPOCH:#-1 STALE MULL REVISION' warm.normalized
+grep -Fxq 'MULL_REV_WARM_CHECK:1' warm.normalized
+echo "MULL restart rotates revision epoch and invalidates prior proposals: passed"
 [[ $(id REF_ROOM warm.normalized) == "$(id ROOM_REF setup.normalized)" ]]
 [[ $(id REF_REUSED warm.normalized) == "$(id REUSED_REF warm.normalized)" ]]
 grep -Fxq 'MULL_ID_REF_RETIRED:#-1 MULL ID NOT FOUND' warm.normalized
@@ -236,13 +298,15 @@ echo "MULL sealed identity loss rejected without regeneration: passed"
 high=$(sqlite3 "$db" 'SELECT max(object) FROM attributes WHERE attrnum=235;')
 [[ "$high" -ge 32 && "$high" -lt 64 ]]
 sqlite3 "$db" "DELETE FROM attributes WHERE (object=0 AND attrnum=236) OR (object=$high AND attrnum=235);"
-printf '%s\n' '@mullidentity status' 'think MULL_ID_LEGACY:[mullid(#0)]' 'think MULL_ID_LEGACY_READ:[mullref(mullid(#1))]' 'think MULL_TOPO_LEGACY:[mulltopology2(0,1)]' '@shutdown' > legacy.in
+printf '%s\n' '@mullidentity status' 'think MULL_ID_LEGACY:[mullid(#0)]' 'think MULL_ID_LEGACY_READ:[mullref(mullid(#1))]' 'think MULL_TOPO_LEGACY:[mulltopology2(0,1)]' 'think MULL_REV_UNSEALED:[mullroomrevision(mullid(v(id_room)))]' 'think MULL_REV_UNSEALED_CHECK:[mullroomzonecheck(mullid(v(id_room)),v(id_final_revision),none)]' '@shutdown' > legacy.in
 run --readonly < legacy.in > legacy.log 2>&1
 tr -d '\r' < legacy.log > legacy.normalized
 grep -Fxq 'MULL identity coverage: unsealed.' legacy.normalized
 grep -Fxq 'MULL_ID_LEGACY:#-1 MULL ID UNASSIGNED' legacy.normalized
 grep -Fxq 'MULL_ID_LEGACY_READ:#-1 MULL IDENTITY NOT SEALED' legacy.normalized
 grep -Fxq 'MULL_TOPO_LEGACY:#-1 MULL IDENTITY NOT SEALED' legacy.normalized
+grep -Fxq 'MULL_REV_UNSEALED:#-1 MULL IDENTITY NOT SEALED' legacy.normalized
+grep -Fxq 'MULL_REV_UNSEALED_CHECK:#-1 MULL IDENTITY NOT SEALED' legacy.normalized
 [[ $(sqlite3 "$db" 'SELECT count(*) FROM attributes WHERE object=0 AND attrnum=235;') == 0 ]]
 echo "MULL native identity legacy missing ID remains unassigned: passed"
 

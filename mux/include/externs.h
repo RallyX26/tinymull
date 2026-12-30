@@ -891,6 +891,12 @@ bool mull_region_raw_flags_allowed(dbref obj, int word, FLAG flags);
 bool mull_region_flag_change_allowed(dbref target, dbref executor, bool reset);
 bool mull_region_rezone_allowed(dbref subject, dbref zone, dbref executor);
 dbref mull_region_world_error();
+// Opaque, process-scoped revision for a room's direct REGION membership.
+constexpr size_t MULL_ROOM_REVISION_SIZE = 132;
+enum class MullRoomZoneCheck { Ready, InvalidRoom, Stale, InvalidDestination, Forbidden, Unsafe };
+bool mull_room_revision(dbref room, UTF8 (&token)[MULL_ROOM_REVISION_SIZE]);
+MullRoomZoneCheck mull_room_zone_check(dbref executor, dbref room,
+    const UTF8 *expected, dbref destination);
 // MULL immutable identity; restore is restricted to native flatfile loading.
 bool mull_identity_valid(const UTF8 *value, size_t length);
 dbref mull_identity_lookup(const UTF8 *value, size_t length);
