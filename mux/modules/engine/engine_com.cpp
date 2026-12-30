@@ -1346,6 +1346,7 @@ MUX_RESULT CObjectInfo::AtrAddRaw(dbref obj, int attrnum, const UTF8 *value)
     {
         return MUX_E_INVALIDARG;
     }
+    if (attrnum == A_MULL_IDENTITY) return MUX_E_INVALIDARG;
     atr_add_raw(obj, attrnum, value);
     return MUX_S_OK;
 }
@@ -1356,6 +1357,7 @@ MUX_RESULT CObjectInfo::AtrClr(dbref obj, int attrnum)
     {
         return MUX_E_INVALIDARG;
     }
+    if (attrnum == A_MULL_IDENTITY) return MUX_E_INVALIDARG;
     atr_clr(obj, attrnum);
     return MUX_S_OK;
 }
@@ -3536,6 +3538,16 @@ MUX_RESULT CGameEngine::LoadGame(const UTF8 *configFile,
         STARTLOG(LOG_ALWAYS, "INI", "LOAD")
         log_text(T("Invalid REGION metadata at object #"));
         log_number(region_error);
+        ENDLOG
+        return MUX_E_FAIL;
+    }
+
+    const dbref identity_error = mull_identity_world_error();
+    if (identity_error != NOTHING)
+    {
+        STARTLOG(LOG_ALWAYS, "INI", "LOAD")
+        log_text(T("Invalid MULL identity at object #"));
+        log_number(identity_error);
         ENDLOG
         return MUX_E_FAIL;
     }

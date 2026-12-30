@@ -49,3 +49,6 @@ make "$target" EXPECT_CONFIG="jit=$expected_jit stubslave=no"
 
 # Dedicated native SQLite lifecycle check (not just the flatfile smoke corpus).
 bash tools/mull/verify-region-restart.sh
+
+# Dedicated native object identity lifecycle and flatfile transport gate.
+bash tools/mull/verify-identity.sh

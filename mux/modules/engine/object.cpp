@@ -788,6 +788,7 @@ dbref create_obj(dbref player, int objtype, const UTF8 *name, int cost)
     const UTF8 *datestr = ltaNow.ReturnDateString(7);
     bRequiredAttrWritesOk = bRequiredAttrWritesOk && atr_add_raw(obj, A_CREATED, datestr);
     bRequiredAttrWritesOk = bRequiredAttrWritesOk && atr_add_raw(obj, A_MODIFIED, datestr);
+    bRequiredAttrWritesOk = bRequiredAttrWritesOk && mull_identity_allocate(obj);
 
     if (objtype == TYPE_PLAYER)
     {

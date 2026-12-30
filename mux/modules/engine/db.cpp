@@ -27,6 +27,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <unordered_map>
+#include <unordered_set>
+#include <string>
 using namespace std;
 
 // Per-attribute modification counter for JIT cache invalidation.
@@ -367,6 +369,7 @@ ATTR AttrTableSpecial[] =
     {T("*PASSWORD"),   A_PASS,     AF_DARK | AF_NOPROG | AF_NOCMD | AF_INTERNAL},
     {T("*PRIVILEGES"), A_PRIVS,    AF_DARK | AF_NOPROG | AF_NOCMD | AF_INTERNAL},
     {T("*MONEY"),      A_MONEY,    AF_DARK | AF_NOPROG | AF_NOCMD | AF_INTERNAL},
+    {T("*MULLIDENTITY"), A_MULL_IDENTITY, AF_INTERNAL | AF_CONST | AF_NOCMD | AF_NOPROG | AF_NOCLONE | AF_PRIVATE | AF_NODECOMP},
     {nullptr,               0,          0}
 };
 
@@ -2092,7 +2095,8 @@ static void atr_decode_LEN(const UTF8 *iattr, size_t nLen, UTF8 *oattr,
  * atr_clr: clear an attribute in the list.
  */
 
-bool atr_clr(dbref thing, int atr)
+// The identity slot can only be deleted by native object teardown.
+static bool atr_clr_impl(dbref thing, int atr)
 {
     Aname okey;
 
@@ -2165,12 +2169,129 @@ bool atr_clr(dbref thing, int atr)
     return true;
 }
 
+bool atr_clr(dbref thing, int atr)
+{
+    return atr != A_MULL_IDENTITY && atr_clr_impl(thing, atr);
+}
+
+// UUIDs are identifiers, not authorization credentials. SQLite's OS-seeded
+// random generator is already available in every supported engine build.
+static std::unordered_set<std::string> s_mull_identities;
+
+bool mull_identity_valid(const UTF8 *value, size_t length)
+{
+    if (!value || length != 36)
+    {
+        return false;
+    }
+    for (size_t i = 0; i < length; ++i)
+    {
+        const UTF8 c = value[i];
+        if (i == 8 || i == 13 || i == 18 || i == 23)
+        {
+            if (c != '-') return false;
+        }
+        else if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')))
+        {
+            return false;
+        }
+    }
+    return value[14] == '4' &&
+           (value[19] == '8' || value[19] == '9' ||
+            value[19] == 'a' || value[19] == 'b');
+}
+
+static void mull_identity_generate(UTF8 (&value)[37])
+{
+    unsigned char bytes[16];
+    sqlite3_randomness(sizeof bytes, bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const char hex[] = "0123456789abcdef";
+    size_t j = 0;
+    for (size_t i = 0; i < sizeof bytes; ++i)
+    {
+        if (i == 4 || i == 6 || i == 8 || i == 10) value[j++] = '-';
+        value[j++] = hex[bytes[i] >> 4];
+        value[j++] = hex[bytes[i] & 15];
+    }
+    value[j] = '\0';
+}
+
+// Dedicated writer, not callable through raw attribute COM/softcode APIs.
+// Bypass user attribute quota: this is mandatory engine metadata.
+bool mull_identity_restore(dbref obj, const UTF8 *value, size_t length)
+{
+    if (!Good_obj(obj) || !mull_identity_valid(value, length) ||
+        atr_get_raw(obj, A_MULL_IDENTITY))
+    {
+        return false;
+    }
+    std::string id(reinterpret_cast<const char *>(value), length);
+    if (s_mull_identities.count(id))
+    {
+        return false;
+    }
+    Aname key;
+    makekey(obj, A_MULL_IDENTITY, &key);
+    // Copy to guarantee a terminating NUL even if the source is length-delimited.
+    if (!cache_put(&key, reinterpret_cast<const UTF8 *>(id.c_str()),
+                   id.size() + 1, GOD, 0))
+    {
+        return false;
+    }
+    attr_mod_count_inc(obj, A_MULL_IDENTITY);
+    s_mull_identities.insert(id);
+    return true;
+}
+
+bool mull_identity_allocate(dbref obj)
+{
+    // Never overwrite an existing identity, even when a recycled slot failed
+    // to clear its attributes. The creator must fail rather than adopt it.
+    if (atr_get_raw(obj, A_MULL_IDENTITY))
+    {
+        return false;
+    }
+    for (int attempt = 0; attempt < 8; ++attempt)
+    {
+        UTF8 value[37];
+        mull_identity_generate(value);
+        if (!s_mull_identities.count(reinterpret_cast<const char *>(value)))
+        {
+            return mull_identity_restore(obj, value, 36) && cache_flush_writes();
+        }
+    }
+    return false;
+}
+
+dbref mull_identity_world_error()
+{
+    s_mull_identities.clear();
+    for (dbref obj = 0; obj < mudstate.db_top; ++obj)
+    {
+        if (!Good_obj(obj)) continue;
+        size_t length;
+        const UTF8 *value = atr_get_raw_LEN(obj, A_MULL_IDENTITY, &length);
+        // M1.3a intentionally leaves legacy objects unassigned. Migration is
+        // a separate explicit gate; missing IDs must not be synthesized on read.
+        if (!value) continue;
+        if (!mull_identity_valid(value, length) ||
+            !s_mull_identities.emplace(reinterpret_cast<const char *>(value), length).second)
+        {
+            return obj;
+        }
+    }
+    return NOTHING;
+}
+
 /* ---------------------------------------------------------------------------
  * atr_add_raw, atr_add: add attribute of type atr to list
  */
 
 bool atr_add_raw_LEN(dbref thing, int atr, const UTF8 *szValue, size_t nValue)
 {
+    if (atr == A_MULL_IDENTITY) return false;
     if (  !szValue
        || '\0' == szValue[0])
     {
@@ -2295,6 +2416,7 @@ bool atr_add_raw(dbref thing, int atr, const UTF8 *szValue)
 
 void atr_add(dbref thing, int atr, const UTF8 *buff, dbref owner, int flags)
 {
+    if (atr == A_MULL_IDENTITY) return;
     set_modified(thing);
 
     if (!buff || !*buff)
@@ -2558,7 +2680,16 @@ void atr_free(dbref thing)
     unsigned char *as;
     for (int atr = atr_head(thing, &as); atr; atr = atr_next(&as))
     {
-        atr_clr(thing, atr);
+        if (atr == A_MULL_IDENTITY)
+        {
+            const UTF8 *value = atr_get_raw(thing, atr);
+            const std::string id = value ? reinterpret_cast<const char *>(value) : "";
+            if (atr_clr_impl(thing, atr)) s_mull_identities.erase(id);
+        }
+        else
+        {
+            atr_clr(thing, atr);
+        }
     }
     atr_pop();
 
@@ -2628,6 +2759,7 @@ void atr_chown(dbref obj)
     unsigned char *as;
     for (int atr = atr_head(obj, &as); atr; atr = atr_next(&as))
     {
+        if (atr == A_MULL_IDENTITY) continue;
         int   aflags;
         dbref aowner;
         LBuf buf = LBuf_Adopt(atr_get("atr_chown.2529", obj, atr, &aowner, &aflags));
@@ -2942,6 +3074,7 @@ void db_free(void)
     // running db_validate_refs() afterwards (#2058).
     //
     name_index_invalidate_all();
+    s_mull_identities.clear();
 
 #ifdef SELFCHECK
     delete_all_player_names();
@@ -3025,6 +3158,12 @@ bool db_make_minimal(void)
         return false;
     }
     s_Owner(0, 1);
+    if (!mull_identity_allocate(0))
+    {
+        Log.WriteString(T("db_make_minimal: failed to persist Limbo identity.\n"));
+        cleanup_bootstrap_failure();
+        return false;
+    }
 
     // Insert Limbo (#0) into SQLite before creating Wizard.
     // create_player -> create_obj will insert #1 via its own path.
