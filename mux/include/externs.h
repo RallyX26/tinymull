@@ -891,6 +891,29 @@ bool mull_region_raw_flags_allowed(dbref obj, int word, FLAG flags);
 bool mull_region_flag_change_allowed(dbref target, dbref executor, bool reset);
 bool mull_region_rezone_allowed(dbref subject, dbref zone, dbref executor);
 dbref mull_region_world_error();
+
+// M1.2c: bounded direct geographic membership, independent of Location.
+// NOTHING selects root REGIONs only (not all unzoned game objects).
+constexpr int MULL_REGION_SCAN_MAX = 256;
+constexpr int MULL_REGION_RESULTS_MAX = 32;
+enum class MullRegionPageStatus
+{
+    Ok,
+    InvalidPage,
+    InvalidRegion,
+    InvalidHierarchy,
+    InvalidMember
+};
+struct MullRegionPage
+{
+    MullRegionPageStatus status;
+    int db_top;
+    int scanned;
+    dbref next;
+    int count;
+    dbref records[MULL_REGION_RESULTS_MAX];
+};
+MullRegionPage mull_region_members_page(dbref region, int cursor, int scan_limit);
 void ReleaseAllResources(dbref obj);
 bool fwdlist_ck(dbref player, dbref thing, int anum, UTF8 *atext);
 

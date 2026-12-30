@@ -1,0 +1,336 @@
+# Geographic REGION browser, direct membership and bounded pagination.
+# Uses native dbrefs and no persisted virtual player location.
+@create test_mull_regioninspect_fn
+-
+@set test_mull_regioninspect_fn=INHERIT QUIET
+-
+think [setq(0,create(MullInspRoot,10))][attrib_set(test_mull_regioninspect_fn/root,%q0)]
+-
+think [setq(0,create(MullInspChild,10))][attrib_set(test_mull_regioninspect_fn/child,%q0)]
+-
+think [setq(0,create(MullInspRoom,10,r))][attrib_set(test_mull_regioninspect_fn/room,%q0)]
+-
+think [setq(0,create(MullInspLeaf,10,r))][attrib_set(test_mull_regioninspect_fn/leaf,%q0)]
+-
+think [setq(0,create(MullInspOther,10))][attrib_set(test_mull_regioninspect_fn/other,%q0)]
+-
+think [setq(0,create(MullInspPlain,10,r))][attrib_set(test_mull_regioninspect_fn/plain,%q0)]
+-
+think [setq(0,create(MullInspLegacy,10))][attrib_set(test_mull_regioninspect_fn/legacy,%q0)]
+-
+think [setq(0,create(MullInspBulk,10))][attrib_set(test_mull_regioninspect_fn/bulk,%q0)]
+-
+@set [get(test_mull_regioninspect_fn/root)]=REGION
+-
+@set [get(test_mull_regioninspect_fn/child)]=REGION
+-
+@set [get(test_mull_regioninspect_fn/other)]=REGION
+-
+@set [get(test_mull_regioninspect_fn/bulk)]=REGION
+-
+@chzone [get(test_mull_regioninspect_fn/child)]=[get(test_mull_regioninspect_fn/root)]
+-
+@chzone [get(test_mull_regioninspect_fn/room)]=[get(test_mull_regioninspect_fn/root)]
+-
+@chzone [get(test_mull_regioninspect_fn/leaf)]=[get(test_mull_regioninspect_fn/child)]
+-
+think [setq(0,create(MullInspBulk00,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_00,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_00)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk01,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_01,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_01)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk02,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_02,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_02)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk03,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_03,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_03)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk04,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_04,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_04)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk05,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_05,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_05)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk06,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_06,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_06)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk07,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_07,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_07)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk08,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_08,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_08)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk09,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_09,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_09)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk10,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_10,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_10)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk11,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_11,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_11)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk12,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_12,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_12)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk13,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_13,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_13)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk14,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_14,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_14)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk15,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_15,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_15)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk16,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_16,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_16)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk17,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_17,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_17)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk18,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_18,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_18)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk19,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_19,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_19)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk20,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_20,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_20)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk21,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_21,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_21)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk22,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_22,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_22)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk23,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_23,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_23)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk24,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_24,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_24)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk25,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_25,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_25)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk26,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_26,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_26)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk27,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_27,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_27)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk28,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_28,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_28)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk29,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_29,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_29)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk30,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_30,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_30)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk31,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_31,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_31)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk32,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_32,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_32)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+think [setq(0,create(MullInspBulk33,10,r))][attrib_set(test_mull_regioninspect_fn/bulk_33,%q0)]
+-
+@chzone [get(test_mull_regioninspect_fn/bulk_33)]=[get(test_mull_regioninspect_fn/bulk)]
+-
+@pcreate MullInspectMortal=pass
+-
+@set MullInspectMortal=QUIET
+-
+think [attrib_set(MullInspectMortal/probe_region,get(test_mull_regioninspect_fn/root))]
+-
+&run_regioninspect_probe MullInspectMortal=
+  &roots_probe me=[mullregionmembers(roots,0,1)];
+  &region_probe me=[mullregionmembers(v(probe_region),0,1)];
+  @notify me
+-
+&tr.tc000 test_mull_regioninspect_fn=
+  @log smoke=Beginning MULL REGION inspection tests.;
+  @trig me/tr.members
+-
+&tr.members test_mull_regioninspect_fn=
+  &child_page me=[mullregionmembers(v(root),mid(v(child),1,20),1)];
+  &room_page me=[mullregionmembers(v(root),mid(v(room),1,20),1)];
+  &sparse_page me=[mullregionmembers(v(root),mid(v(leaf),1,20),1)];
+  &leaf_page me=[mullregionmembers(v(child),mid(v(leaf),1,20),1)];
+  &roots_page me=[mullregionmembers(roots,mid(v(root),1,20),1)];
+  &nonroot_page me=[mullregionmembers(roots,mid(v(child),1,20),1)];
+  &ordinary_page me=[mullregionmembers(roots,mid(v(plain),1,20),1)];
+  @if strmatch(
+    setr(0,
+      [eq(json_query(v(child_page),get,$.schema),1)]
+      [eq(json_query(v(child_page),size,$.records),1)]
+      [eq(json_query(v(child_page),get,strcat($.records,chr(91),0,chr(93),.dbref)),mid(v(child),1,20))]
+      [strmatch(json_query(v(child_page),type,strcat($.records,chr(91),0,chr(93),.region)),true)]
+      [eq(json_query(v(child_page),get,$.next),add(mid(v(child),1,20),1))]
+      [eq(json_query(v(child_page),get,$.scanned),1)]
+      [eq(json_query(v(room_page),size,$.records),1)]
+      [eq(json_query(v(room_page),get,strcat($.records,chr(91),0,chr(93),.dbref)),mid(v(room),1,20))]
+      [strmatch(json_query(v(room_page),type,strcat($.records,chr(91),0,chr(93),.region)),false)]
+      [eq(json_query(v(sparse_page),size,$.records),0)]
+      [eq(json_query(v(sparse_page),get,$.next),add(mid(v(leaf),1,20),1))]
+      [eq(json_query(v(leaf_page),size,$.records),1)]
+      [eq(json_query(v(leaf_page),get,strcat($.records,chr(91),0,chr(93),.dbref)),mid(v(leaf),1,20))]
+      [eq(json_query(v(leaf_page),get,$.parent.dbref),mid(v(root),1,20))]
+      [strmatch(json_query(v(roots_page),type,$.subject),null)]
+      [strmatch(json_query(v(roots_page),type,$.parent),null)]
+      [eq(json_query(v(roots_page),get,strcat($.records,chr(91),0,chr(93),.dbref)),mid(v(root),1,20))]
+      [eq(json_query(v(nonroot_page),size,$.records),0)]
+      [eq(json_query(v(ordinary_page),size,$.records),0)]
+    ),1111111111111111111
+  )=
+  {
+    @log smoke=TC001: MULL REGION inspection direct members, roots and sparse slots. Succeeded.;
+    @trig me/tr.pagination
+  },
+  {
+    @log smoke=TC001: MULL REGION inspection direct members, roots and sparse slots. Failed (checks=%q0).;
+    @trig me/tr.pagination
+  }
+-
+&tr.pagination test_mull_regioninspect_fn=
+  &bulk_page me=[mullregionmembers(v(bulk),mid(v(bulk_00),1,20),256)];
+  &tail_page me=[mullregionmembers(v(bulk),json_query(v(bulk_page),get,$.next),2)];
+  &end_page me=[mullregionmembers(v(bulk),json_query(v(bulk_page),get,$.db_top),1)];
+  @if strmatch(
+    setr(0,
+      [eq(json_query(v(bulk_page),size,$.records),32)]
+      [eq(json_query(v(bulk_page),get,strcat($.records,chr(91),0,chr(93),.dbref)),mid(v(bulk_00),1,20))]
+      [eq(json_query(v(bulk_page),get,strcat($.records,chr(91),31,chr(93),.dbref)),mid(v(bulk_31),1,20))]
+      [eq(json_query(v(bulk_page),get,$.scanned),32)]
+      [eq(json_query(v(bulk_page),get,$.next),mid(v(bulk_32),1,20))]
+      [eq(json_query(v(tail_page),size,$.records),2)]
+      [eq(json_query(v(tail_page),get,strcat($.records,chr(91),0,chr(93),.dbref)),mid(v(bulk_32),1,20))]
+      [eq(json_query(v(tail_page),get,strcat($.records,chr(91),1,chr(93),.dbref)),mid(v(bulk_33),1,20))]
+      [eq(json_query(v(tail_page),get,$.scanned),2)]
+      [eq(json_query(v(end_page),size,$.records),0)]
+      [eq(json_query(v(end_page),get,$.scanned),0)]
+      [strmatch(json_query(v(end_page),type,$.next),null)]
+    ),111111111111
+  )=
+  {
+    @log smoke=TC002: MULL REGION inspection record cap and exact continuation. Succeeded.;
+    @trig me/tr.invalid
+  },
+  {
+    @log smoke=TC002: MULL REGION inspection record cap and exact continuation. Failed (checks=%q0).;
+    @trig me/tr.invalid
+  }
+-
+&tr.invalid test_mull_regioninspect_fn=
+  @if strmatch(
+    setr(0,
+      [strmatch(mullregionmembers(v(room),0,1),#-1 INVALID REGION SUBJECT)]
+      [strmatch(mullregionmembers(v(legacy),0,1),#-1 INVALID REGION SUBJECT)]
+      [strmatch(mullregionmembers(#-1,0,1),#-1 INVALID REGION SUBJECT)]
+      [strmatch(mullregionmembers(bogus,0,1),#-1 INVALID REGION SUBJECT)]
+      [strmatch(mullregionmembers(roots,-1,1),#-1 INVALID REGION PAGE)]
+      [strmatch(mullregionmembers(roots,0,0),#-1 INVALID REGION PAGE)]
+      [strmatch(mullregionmembers(roots,0,257),#-1 INVALID REGION PAGE)]
+      [strmatch(mullregionmembers(roots,99999999999999999999,1),#-1 INVALID REGION PAGE)]
+      [strmatch(mullregionmembers(roots,0,1.0),#-1 INVALID REGION PAGE)]
+    ),111111111
+  )=
+  {
+    @log smoke=TC003: MULL REGION inspection strict arguments and non-REGION subjects. Succeeded.;
+    @trig me/tr.changes
+  },
+  {
+    @log smoke=TC003: MULL REGION inspection strict arguments and non-REGION subjects. Failed (checks=%q0).;
+    @trig me/tr.changes
+  }
+-
+&tr.changes test_mull_regioninspect_fn=
+  &before_loc me=[loc(me)];
+  @mullregion [v(root)];
+  @chzone [v(room)]=[v(other)];
+  &old_page me=[mullregionmembers(v(root),mid(v(room),1,20),1)];
+  &new_page me=[mullregionmembers(v(other),mid(v(room),1,20),1)];
+  @chzone [v(room)]=[v(root)];
+  @if strmatch(
+    setr(0,
+      [strmatch(loc(me),v(before_loc))]
+      [eq(json_query(v(old_page),size,$.records),0)]
+      [eq(json_query(v(new_page),size,$.records),1)]
+      [eq(json_query(v(new_page),get,strcat($.records,chr(91),0,chr(93),.dbref)),mid(v(room),1,20))]
+      [strmatch(zone(v(room)),v(root))]
+    ),11111
+  )=
+  {
+    @log smoke=TC004: MULL REGION inspection live edits and virtual visit without movement. Succeeded.;
+    @trig me/tr.probe
+  },
+  {
+    @log smoke=TC004: MULL REGION inspection live edits and virtual visit without movement. Failed (checks=%q0).;
+    @trig me/tr.probe
+  }
+-
+&tr.probe test_mull_regioninspect_fn=
+  @wait MullInspectMortal=
+  {
+    @trig me/tr.probe_done
+  };
+  @force MullInspectMortal=@trig me/run_regioninspect_probe
+-
+&tr.probe_done test_mull_regioninspect_fn=
+  @if strmatch(
+    setr(0,
+      [strmatch(get(MullInspectMortal/roots_probe),#-1 PERMISSION DENIED)]
+      [strmatch(get(MullInspectMortal/region_probe),#-1 PERMISSION DENIED)]
+    ),11
+  )=
+  {
+    @log smoke=TC005: MULL REGION inspection mortal queries denied. Succeeded.;
+    @trig me/tr.done
+  },
+  {
+    @log smoke=TC005: MULL REGION inspection mortal queries denied. Failed (checks=%q0).;
+    @trig me/tr.done
+  }
+-
+&tr.done test_mull_regioninspect_fn=
+  @log smoke=End MULL REGION inspection tests.;
+  @notify smoke
+-
+drop test_mull_regioninspect_fn
+-
+#
+# End of Test Cases
+#
