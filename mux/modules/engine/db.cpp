@@ -370,6 +370,7 @@ ATTR AttrTableSpecial[] =
     {T("*PRIVILEGES"), A_PRIVS,    AF_DARK | AF_NOPROG | AF_NOCMD | AF_INTERNAL},
     {T("*MONEY"),      A_MONEY,    AF_DARK | AF_NOPROG | AF_NOCMD | AF_INTERNAL},
     {T("*MULLIDENTITY"), A_MULL_IDENTITY, AF_INTERNAL | AF_CONST | AF_NOCMD | AF_NOPROG | AF_NOCLONE | AF_PRIVATE | AF_NODECOMP},
+    {T("*MULLIDENTITYCOVERAGE"), A_MULL_IDENTITY_COVERAGE, AF_INTERNAL | AF_CONST | AF_NOCMD | AF_NOPROG | AF_NOCLONE | AF_PRIVATE | AF_NODECOMP},
     {nullptr,               0,          0}
 };
 
@@ -2171,7 +2172,7 @@ static bool atr_clr_impl(dbref thing, int atr)
 
 bool atr_clr(dbref thing, int atr)
 {
-    return atr != A_MULL_IDENTITY && atr_clr_impl(thing, atr);
+    return !mull_identity_attr(atr) && atr_clr_impl(thing, atr);
 }
 
 // UUIDs are identifiers, not authorization credentials. SQLite's OS-seeded
@@ -2265,24 +2266,88 @@ bool mull_identity_allocate(dbref obj)
     return false;
 }
 
-dbref mull_identity_world_error()
+// The coverage marker is an engine-owned attribute on Limbo, so native
+// flatfile transport preserves the distinction between legacy and sealed worlds.
+MullIdentityCoverage mull_identity_coverage()
 {
-    s_mull_identities.clear();
+    size_t length;
+    const UTF8 *value = atr_get_raw_LEN(0, A_MULL_IDENTITY_COVERAGE, &length);
+    if (!value) return MullIdentityCoverage::Unsealed;
+    return Good_obj(0) && isRoom(0) && length == 1 && value[0] == '1'
+        ? MullIdentityCoverage::Sealed : MullIdentityCoverage::Invalid;
+}
+
+bool mull_identity_restore_coverage(dbref obj, const UTF8 *value, size_t length)
+{
+    if (obj != 0 || !Good_obj(0) || !isRoom(0) ||
+        !value || length != 1 || value[0] != '1' ||
+        mull_identity_coverage() != MullIdentityCoverage::Unsealed)
+    {
+        return false;
+    }
+    Aname key;
+    makekey(obj, A_MULL_IDENTITY_COVERAGE, &key);
+    if (!cache_put(&key, T("1"), 2, GOD, 0))
+    {
+        return false;
+    }
+    attr_mod_count_inc(obj, A_MULL_IDENTITY_COVERAGE);
+    return true;
+}
+
+// Only replace the runtime index when a complete audit succeeds. A failed
+// seal attempt cannot leave collision detection with a partially built index.
+static dbref mull_identity_audit(bool require_coverage)
+{
+    std::unordered_set<std::string> seen;
     for (dbref obj = 0; obj < mudstate.db_top; ++obj)
     {
         if (!Good_obj(obj)) continue;
+        if (obj != 0 && atr_get_raw(obj, A_MULL_IDENTITY_COVERAGE))
+        {
+            return obj;
+        }
         size_t length;
         const UTF8 *value = atr_get_raw_LEN(obj, A_MULL_IDENTITY, &length);
-        // M1.3a intentionally leaves legacy objects unassigned. Migration is
-        // a separate explicit gate; missing IDs must not be synthesized on read.
-        if (!value) continue;
+        if (!value)
+        {
+            if (require_coverage) return obj;
+            continue;
+        }
         if (!mull_identity_valid(value, length) ||
-            !s_mull_identities.emplace(reinterpret_cast<const char *>(value), length).second)
+            !seen.emplace(reinterpret_cast<const char *>(value), length).second)
         {
             return obj;
         }
     }
+    s_mull_identities.swap(seen);
     return NOTHING;
+}
+
+dbref mull_identity_world_error()
+{
+    const auto coverage = mull_identity_coverage();
+    if (coverage == MullIdentityCoverage::Invalid) return 0;
+    return mull_identity_audit(coverage == MullIdentityCoverage::Sealed);
+}
+
+bool mull_identity_seal(dbref &error)
+{
+    error = NOTHING;
+    if (!Good_obj(0) || !isRoom(0) ||
+        mull_identity_coverage() == MullIdentityCoverage::Invalid)
+    {
+        error = 0;
+        return false;
+    }
+    error = mull_identity_audit(true);
+    if (error != NOTHING) return false;
+
+    // Flush ALL pending IDs before committing the marker. No partial page
+    // can publish the marker, and a failed flush cannot advertise success.
+    if (!cache_flush_writes()) return false;
+    if (mull_identity_coverage() == MullIdentityCoverage::Sealed) return true;
+    return mull_identity_restore_coverage(0, T("1"), 1) && cache_flush_writes();
 }
 
 /* ---------------------------------------------------------------------------
@@ -2291,7 +2356,7 @@ dbref mull_identity_world_error()
 
 bool atr_add_raw_LEN(dbref thing, int atr, const UTF8 *szValue, size_t nValue)
 {
-    if (atr == A_MULL_IDENTITY) return false;
+    if (mull_identity_attr(atr)) return false;
     if (  !szValue
        || '\0' == szValue[0])
     {
@@ -2416,7 +2481,7 @@ bool atr_add_raw(dbref thing, int atr, const UTF8 *szValue)
 
 void atr_add(dbref thing, int atr, const UTF8 *buff, dbref owner, int flags)
 {
-    if (atr == A_MULL_IDENTITY) return;
+    if (mull_identity_attr(atr)) return;
     set_modified(thing);
 
     if (!buff || !*buff)
@@ -2759,7 +2824,7 @@ void atr_chown(dbref obj)
     unsigned char *as;
     for (int atr = atr_head(obj, &as); atr; atr = atr_next(&as))
     {
-        if (atr == A_MULL_IDENTITY) continue;
+        if (mull_identity_attr(atr)) continue;
         int   aflags;
         dbref aowner;
         LBuf buf = LBuf_Adopt(atr_get("atr_chown.2529", obj, atr, &aowner, &aflags));
@@ -3257,6 +3322,13 @@ bool db_make_minimal(void)
     if (!sqlite_sync_runtime())
     {
         Log.WriteString(T("db_make_minimal: post-bootstrap sqlite_sync_runtime failed.\n"));
+        cleanup_bootstrap_failure();
+        return false;
+    }
+    dbref identity_error;
+    if (!mull_identity_seal(identity_error))
+    {
+        Log.WriteString(T("db_make_minimal: failed to seal MULL identity coverage.\n"));
         cleanup_bootstrap_failure();
         return false;
     }

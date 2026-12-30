@@ -1,6 +1,6 @@
 # M1.3a — native object identities
 
-Status: **implementation pending CI**. M1.2c completed on run #14 (both lanes; all ten REGION case verdicts passed).
+Status: **verified and merged** in PR #12. Run #16: JIT 31/37 and interpreter 30/37, zero failures; both lanes passed all five native identity integration gates and all ten REGION smoke verdicts, including mortal denial. See [identity migration](identity-migration.md) for the next slice.
 
 ## Rationale and contract
 

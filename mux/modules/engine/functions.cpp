@@ -4162,6 +4162,109 @@ static FUNCTION(fun_mullid)
     }
 }
 
+// Explicit #1 maintenance command. A fixed slot budget bounds allocation
+// work per invocation; seal is an intentional one-time full-world audit.
+void do_mullidentity(dbref executor, dbref caller, dbref enactor, int eval,
+                     int key, int nargs, UTF8 *arg1, UTF8 *arg2,
+                     const UTF8 *cargs[], int ncargs)
+{
+    UNUSED_PARAMETER(caller);
+    UNUSED_PARAMETER(enactor);
+    UNUSED_PARAMETER(eval);
+    UNUSED_PARAMETER(key);
+    UNUSED_PARAMETER(nargs);
+    UNUSED_PARAMETER(cargs);
+    UNUSED_PARAMETER(ncargs);
+
+    if (!Good_obj(executor) || !God(executor))
+    {
+        notify(executor, NOPERM_MESSAGE);
+        return;
+    }
+
+    const auto coverage = mull_identity_coverage();
+    const bool has_arg = arg2 && *arg2;
+    if (arg1 && mux_stricmp(arg1, T("status")) == 0 && !has_arg)
+    {
+        notify(executor, coverage == MullIdentityCoverage::Sealed
+            ? T("MULL identity coverage: sealed.")
+            : coverage == MullIdentityCoverage::Unsealed
+                ? T("MULL identity coverage: unsealed.")
+                : T("MULL identity coverage: invalid."));
+        return;
+    }
+    if (coverage == MullIdentityCoverage::Invalid)
+    {
+        notify(executor, T("Invalid MULL identity coverage; restore a valid backup."));
+        return;
+    }
+    if (arg1 && mux_stricmp(arg1, T("seal")) == 0 && !has_arg)
+    {
+        dbref error;
+        if (mull_identity_seal(error))
+        {
+            notify(executor, T("MULL identity coverage: sealed."));
+        }
+        else if (error != NOTHING)
+        {
+            notify(executor, tprintf(T("MULL identity seal refused at #%d."), error));
+        }
+        else
+        {
+            notify(executor, T("MULL identity seal persistence failed."));
+        }
+        return;
+    }
+    int cursor;
+    if (!arg1 || mux_stricmp(arg1, T("migrate")) != 0 || !has_arg ||
+        !mull_parse_uint(arg2, mudstate.db_top, cursor))
+    {
+        notify(executor, T("Usage: @mullidentity status|migrate=<cursor>|seal"));
+        return;
+    }
+    if (coverage == MullIdentityCoverage::Sealed)
+    {
+        notify(executor, T("MULL identity coverage already sealed; migration refused."));
+        return;
+    }
+    constexpr int kScanMax = 32;
+    const int remaining = mudstate.db_top - cursor;
+    const int end = cursor + (remaining < kScanMax ? remaining : kScanMax);
+    int assigned = 0;
+    for (dbref obj = cursor; obj < end; ++obj)
+    {
+        if (!Good_obj(obj)) continue;
+        size_t length;
+        const UTF8 *value = atr_get_raw_LEN(obj, A_MULL_IDENTITY, &length);
+        if (value)
+        {
+            if (mull_identity_valid(value, length)) continue;
+            notify(executor, tprintf(T("Invalid MULL identity at #%d; migration stopped."), obj));
+            return;
+        }
+        if (!mull_identity_allocate(obj))
+        {
+            notify(executor, tprintf(T("MULL identity write failed at #%d; retry this page."), obj));
+            return;
+        }
+        ++assigned;
+    }
+    if (!cache_flush_writes())
+    {
+        notify(executor, T("MULL identity page persistence failed; retry this page."));
+        return;
+    }
+    notify(executor, tprintf(T("MULL identity migration: scanned %d, assigned %d."), end-cursor, assigned));
+    if (end < mudstate.db_top)
+    {
+        notify(executor, tprintf(T("Next page: @mullidentity migrate=%d"), end));
+    }
+    else
+    {
+        notify(executor, T("End of identity migration scan. Run @mullidentity seal to verify full coverage."));
+    }
+}
+
 static const char *mull_object_kind(dbref obj)
 {
     switch (Typeof(obj))
