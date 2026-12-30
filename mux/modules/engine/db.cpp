@@ -3501,6 +3501,77 @@ static bool mull_live_region(dbref obj)
     return mull_is_region(obj) && isThing(obj) && !Going(obj);
 }
 
+// Apply the stronger inspection policy without changing the existing
+// lifecycle predicate: an inspectable region must have a valid owner.
+static bool mull_inspectable_region(dbref obj)
+{
+    return mull_live_region(obj) && mull_region_owner_eligible(Owner(obj));
+}
+
+MullRegionPage mull_region_members_page(dbref region, int cursor, int scan_limit)
+{
+    MullRegionPage page{};
+    page.status = MullRegionPageStatus::InvalidPage;
+    page.db_top = mudstate.db_top;
+    page.next = NOTHING;
+
+    if (cursor < 0 || cursor > page.db_top ||
+        scan_limit < 1 || scan_limit > MULL_REGION_SCAN_MAX)
+    {
+        return page;
+    }
+
+    int parent_depth = 0;
+    if (region != NOTHING)
+    {
+        if (!mull_inspectable_region(region))
+        {
+            page.status = MullRegionPageStatus::InvalidRegion;
+            return page;
+        }
+        const MullZonePath path = mull_zone_ancestry(region, mull_inspectable_region);
+        if (path.status != MullZonePathStatus::Ok)
+        {
+            page.status = MullRegionPageStatus::InvalidHierarchy;
+            return page;
+        }
+        parent_depth = path.count;
+    }
+
+    // Work and storage are bounded by both scanned slots and returned
+    // members. The continuation is the next unexamined slot, never the
+    // last returned object. Sparse pages may be empty but nonterminal.
+    int pos = cursor;
+    while (pos < page.db_top && page.scanned < scan_limit &&
+           page.count < MULL_REGION_RESULTS_MAX)
+    {
+        const dbref obj = pos++;
+        ++page.scanned;
+        if (!Good_obj(obj) || Zone(obj) != region)
+        {
+            continue;
+        }
+        const bool flagged = mull_is_region(obj);
+        if ((region == NOTHING && !flagged) || (Going(obj) && !flagged))
+        {
+            continue;
+        }
+        if ((flagged && !mull_inspectable_region(obj)) ||
+            (!flagged && !isRoom(obj)) ||
+            (region != NOTHING && parent_depth >= MULL_MAX_ZONE_ANCESTORS))
+        {
+            // Do not silently present invalid geography as a valid page.
+            page.status = MullRegionPageStatus::InvalidMember;
+            page.count = 0;
+            return page;
+        }
+        page.records[page.count++] = obj;
+    }
+    page.next = pos < page.db_top ? pos : NOTHING;
+    page.status = MullRegionPageStatus::Ok;
+    return page;
+}
+
 static bool mull_has_zone_members(dbref target)
 {
     for (dbref i = 0; i < mudstate.db_top; ++i)

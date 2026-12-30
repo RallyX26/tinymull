@@ -100,6 +100,11 @@ dbs=(region.d/*.sqlite)
 [[ ${#dbs[@]} -eq 1 && -f "${dbs[0]}" ]]
 db="${dbs[0]}"
 cat > warm.in <<'MUX'
+think MULL_REGION_VISIT_BEFORE:[loc(me)]
+@mullregion roots=0
+@mullregion [v(mull_root)]
+@mullregion [v(mull_child)]
+think MULL_REGION_VISIT_AFTER:[loc(me)]
 think MULL_REGION_WARM:[hasflag(v(mull_root),REGION)][hasflag(v(mull_child),REGION)][strmatch(zone(v(mull_child)),v(mull_root))][strmatch(zone(v(mull_room)),v(mull_child))][strmatch(owner(v(mull_root)),#1)][strmatch(owner(v(mull_room)),v(mull_mortal))][not(hasflag(v(mull_owner),WIZARD))][strmatch(json_query(mullzonepath(v(mull_room)),get,$.status),ok)][eq(json_query(mullzonepath(v(mull_room)),size,$.ancestors),2)][strmatch(json_query(mullzonepath(v(mull_room)),type,strcat($.ancestors,chr(91),0,chr(93),.region)),true)]
 @shutdown
 MUX
@@ -108,6 +113,18 @@ grep -Fq 'Warm-started from SQLite database' warm.log
 tr -d '\r' < warm.log > warm.normalized
 grep -Fxq 'MULL_REGION_WARM:1111111111' warm.normalized
 echo "REGION native SQLite shutdown / warm reload: passed"
+# The human-facing browser uses the same native read page. Confirm actual
+# root, child and room names on warm data, and that visiting does not move #1.
+grep -Fq 'Region inspection: root list' warm.normalized
+grep -Fq 'Region inspection: RegionRoot (#' warm.normalized
+grep -Fq 'Region: RegionChild (#' warm.normalized
+grep -Fq 'Region inspection: RegionChild (#' warm.normalized
+grep -Fq 'Parent: RegionRoot (#' warm.normalized
+grep -Fq 'Room: RegionRoom (#' warm.normalized
+before=$(grep '^MULL_REGION_VISIT_BEFORE:' warm.normalized)
+after=$(grep '^MULL_REGION_VISIT_AFTER:' warm.normalized)
+[[ ${before#*:} == "${after#*:}" ]]
+echo "REGION Wizard virtual visit / native browser: passed"
 
 # This last adversarial test intentionally corrupts only the disposable
 # test database, as an invalid offline import or raw SQL edit might do.

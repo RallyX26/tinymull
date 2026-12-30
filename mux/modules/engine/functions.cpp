@@ -4356,6 +4356,201 @@ static FUNCTION(fun_mullzonepath)
     safe_str(reinterpret_cast<const UTF8 *>(page.c_str()), buff, bufc);
 }
 
+// M1.2c: explicit, read-only spatial browsing. A special roots selector
+// avoids pretending that all unzoned objects belong to an invisible region.
+static bool mull_parse_region_subject(const UTF8 *text, dbref &region)
+{
+    if (mux_stricmp(text, T("roots")) == 0)
+    {
+        region = NOTHING;
+        return true;
+    }
+    if (*text == '#')
+    {
+        ++text;
+    }
+    int value;
+    if (!mull_parse_uint(text, mudstate.db_top - 1, value))
+    {
+        return false;
+    }
+    region = value;
+    return true;
+}
+
+static const UTF8 *mull_region_page_error(MullRegionPageStatus status)
+{
+    switch (status)
+    {
+    case MullRegionPageStatus::InvalidPage:      return S_("#-1 INVALID REGION PAGE");
+    case MullRegionPageStatus::InvalidRegion:    return S_("#-1 INVALID REGION SUBJECT");
+    case MullRegionPageStatus::InvalidHierarchy: return S_("#-1 INVALID REGION HIERARCHY");
+    case MullRegionPageStatus::InvalidMember:    return S_("#-1 INVALID REGION MEMBER");
+    case MullRegionPageStatus::Ok:               break;
+    }
+    return S_("#-1 INVALID REGION PAGE");
+}
+
+static FUNCTION(fun_mullregionmembers)
+{
+    UNUSED_PARAMETER(fp);
+    UNUSED_PARAMETER(caller);
+    UNUSED_PARAMETER(enactor);
+    UNUSED_PARAMETER(eval);
+    UNUSED_PARAMETER(nfargs);
+    UNUSED_PARAMETER(cargs);
+    UNUSED_PARAMETER(ncargs);
+
+    if (!Good_obj(executor) || !Wizard(executor))
+    {
+        safe_noperm(buff, bufc);
+        return;
+    }
+    dbref region;
+    if (!mull_parse_region_subject(fargs[0], region))
+    {
+        safe_str(S_("#-1 INVALID REGION SUBJECT"), buff, bufc);
+        return;
+    }
+    int cursor, limit;
+    if (!mull_parse_uint(fargs[1], mudstate.db_top, cursor) ||
+        !mull_parse_uint(fargs[2], MULL_REGION_SCAN_MAX, limit) || limit == 0)
+    {
+        safe_str(S_("#-1 INVALID REGION PAGE"), buff, bufc);
+        return;
+    }
+
+    const MullRegionPage page = mull_region_members_page(region, cursor, limit);
+    if (page.status != MullRegionPageStatus::Ok)
+    {
+        safe_str(mull_region_page_error(page.status), buff, bufc);
+        return;
+    }
+
+    std::string out = "{\"schema\":1,\"subject\":";
+    if (region == NOTHING)
+    {
+        out += "null,\"parent\":null";
+    }
+    else
+    {
+        mull_append_ref(out, region);
+        out += ",\"parent\":";
+        mull_append_ref(out, Zone(region));
+    }
+    out += ",\"cursor\":";
+    out += std::to_string(cursor);
+    out += ",\"next\":";
+    out += page.next == NOTHING ? "null" : std::to_string(page.next);
+    out += ",\"db_top\":";
+    out += std::to_string(page.db_top);
+    out += ",\"scanned\":";
+    out += std::to_string(page.scanned);
+    out += ",\"records\":[";
+    for (int i = 0; i < page.count; ++i)
+    {
+        if (i != 0)
+        {
+            out += ",";
+        }
+        mull_append_ref(out, page.records[i]);
+    }
+    out += "]}";
+
+    const size_t avail = LBUF_SIZE - (*bufc - buff) - 1;
+    if (out.size() > avail)
+    {
+        safe_str(S_("#-1 REGION OUTPUT LIMIT"), buff, bufc);
+        return;
+    }
+    safe_str(reinterpret_cast<const UTF8 *>(out.c_str()), buff, bufc);
+}
+
+// A Wizard can virtually visit the REGION hierarchy using a native command.
+// This is intentionally not an enter/teleport, does not place the Wizard in
+// the object's contents list, and cannot trigger movement hooks or locks.
+void do_mullregion(dbref executor, dbref caller, dbref enactor, int eval,
+                   int key, int nargs, UTF8 *arg1, UTF8 *arg2,
+                   const UTF8 *cargs[], int ncargs)
+{
+    UNUSED_PARAMETER(caller);
+    UNUSED_PARAMETER(enactor);
+    UNUSED_PARAMETER(eval);
+    UNUSED_PARAMETER(key);
+    UNUSED_PARAMETER(nargs);
+    UNUSED_PARAMETER(cargs);
+    UNUSED_PARAMETER(ncargs);
+
+    if (!Good_obj(executor) || !Wizard(executor))
+    {
+        notify(executor, NOPERM_MESSAGE);
+        return;
+    }
+    dbref region = NOTHING;
+    if (arg1 && *arg1 && !mull_parse_region_subject(arg1, region))
+    {
+        notify(executor, T("Usage: @mullregion <roots|#region>[=<cursor>]"));
+        return;
+    }
+    int cursor = 0;
+    if (arg2 && *arg2 && !mull_parse_uint(arg2, mudstate.db_top, cursor))
+    {
+        notify(executor, T("Invalid REGION page cursor."));
+        return;
+    }
+    const MullRegionPage page = mull_region_members_page(region, cursor, MULL_REGION_SCAN_MAX);
+    if (page.status != MullRegionPageStatus::Ok)
+    {
+        notify(executor, mull_region_page_error(page.status));
+        return;
+    }
+
+    if (region == NOTHING)
+    {
+        notify(executor, T("Region inspection: root list"));
+    }
+    else
+    {
+        notify(executor, tprintf(T("Region inspection: %s (#%d)"), Name(region), region));
+        const dbref parent = Zone(region);
+        if (parent == NOTHING)
+        {
+            notify(executor, T("Parent: none (root REGION)"));
+        }
+        else
+        {
+            notify(executor, tprintf(T("Parent: %s (#%d)"), Name(parent), parent));
+        }
+    }
+    for (int i = 0; i < page.count; ++i)
+    {
+        const dbref obj = page.records[i];
+        notify(executor, tprintf(T("%s: %s (#%d)"),
+            mull_is_region(obj) ? T("Region") : T("Room"), Name(obj), obj));
+    }
+    if (page.count == 0)
+    {
+        notify(executor, T("No direct members on this page."));
+    }
+    notify(executor, tprintf(T("Scanned %d slots from cursor %d; %d matching records."),
+        page.scanned, cursor, page.count));
+    if (page.next != NOTHING)
+    {
+        if (region == NOTHING)
+        {
+            notify(executor, tprintf(T("Next page: @mullregion roots=%d"), page.next));
+        }
+        else
+        {
+            notify(executor, tprintf(T("Next page: @mullregion #%d=%d"), region, page.next));
+        }
+    }
+    else
+    {
+        notify(executor, T("End of region listing."));
+    }
+}
+
 static void internalPlayerFind
 (
     UTF8  *buff,
@@ -16165,6 +16360,7 @@ static FUN builtin_function_list[] =
     {T("MOTD"),        fun_motd,       MAX_ARG, 0,       0,         0, CA_PUBLIC},
     {T("MTIME"),       fun_mtime,      MAX_ARG, 0,       1,         0, CA_PUBLIC},
     {T("MUDNAME"),     fun_mudname,    MAX_ARG, 0,       0,         0, CA_PUBLIC},
+    {T("MULLREGIONMEMBERS"), fun_mullregionmembers, MAX_ARG, 3, 3,     0, CA_WIZARD},
     {T("MULLTOPOLOGY"), fun_mulltopology, MAX_ARG, 2,       2,         0, CA_WIZARD},
     {T("MULLZONEPATH"), fun_mullzonepath, MAX_ARG, 1,       1,         0, CA_WIZARD},
     {T("MUL"),         fun_mul,        MAX_ARG, 1, MAX_ARG,         0, CA_PUBLIC},
