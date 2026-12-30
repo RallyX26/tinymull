@@ -4197,6 +4197,92 @@ static FUNCTION(fun_mullref)
     safe_tprintf_str(buff, bufc, T("#%d"), obj);
 }
 
+// Engineer-facing probes, not an external authorization or write API.
+static FUNCTION(fun_mullroomrevision)
+{
+    UNUSED_PARAMETER(fp);
+    UNUSED_PARAMETER(caller);
+    UNUSED_PARAMETER(enactor);
+    UNUSED_PARAMETER(eval);
+    UNUSED_PARAMETER(nfargs);
+    UNUSED_PARAMETER(cargs);
+    UNUSED_PARAMETER(ncargs);
+    if (!Good_obj(executor) || !Wizard(executor))
+    {
+        safe_noperm(buff, bufc);
+        return;
+    }
+    if (mull_identity_coverage() != MullIdentityCoverage::Sealed)
+    {
+        safe_str(S_("#-1 MULL IDENTITY NOT SEALED"), buff, bufc);
+        return;
+    }
+    const dbref room = mull_identity_lookup(fargs[0],
+        strlen(reinterpret_cast<const char *>(fargs[0])));
+    UTF8 token[MULL_ROOM_REVISION_SIZE];
+    if (!mull_room_revision(room, token))
+    {
+        safe_str(S_("#-1 INVALID MULL ROOM"), buff, bufc);
+        return;
+    }
+    safe_str(token, buff, bufc);
+}
+
+static FUNCTION(fun_mullroomzonecheck)
+{
+    UNUSED_PARAMETER(fp);
+    UNUSED_PARAMETER(caller);
+    UNUSED_PARAMETER(enactor);
+    UNUSED_PARAMETER(eval);
+    UNUSED_PARAMETER(nfargs);
+    UNUSED_PARAMETER(cargs);
+    UNUSED_PARAMETER(ncargs);
+    if (!Good_obj(executor) || !God(executor))
+    {
+        safe_noperm(buff, bufc);
+        return;
+    }
+    if (mull_identity_coverage() != MullIdentityCoverage::Sealed)
+    {
+        safe_str(S_("#-1 MULL IDENTITY NOT SEALED"), buff, bufc);
+        return;
+    }
+    const dbref room = mull_identity_lookup(fargs[0],
+        strlen(reinterpret_cast<const char *>(fargs[0])));
+    dbref destination = NOTHING;
+    if (strcmp(reinterpret_cast<const char *>(fargs[2]), "none") != 0)
+    {
+        destination = mull_identity_lookup(fargs[2],
+            strlen(reinterpret_cast<const char *>(fargs[2])));
+        if (destination == NOTHING)
+        {
+            safe_str(S_("#-1 INVALID MULL REGION"), buff, bufc);
+            return;
+        }
+    }
+    switch (mull_room_zone_check(executor, room, fargs[1], destination))
+    {
+    case MullRoomZoneCheck::Ready:
+        safe_str(S_("1"), buff, bufc);
+        break;
+    case MullRoomZoneCheck::InvalidRoom:
+        safe_str(S_("#-1 INVALID MULL ROOM"), buff, bufc);
+        break;
+    case MullRoomZoneCheck::Stale:
+        safe_str(S_("#-1 STALE MULL REVISION"), buff, bufc);
+        break;
+    case MullRoomZoneCheck::InvalidDestination:
+        safe_str(S_("#-1 INVALID MULL REGION"), buff, bufc);
+        break;
+    case MullRoomZoneCheck::Unsafe:
+        safe_str(S_("#-1 MULL ROOM HAS FLAGS OR POWERS TO STRIP"), buff, bufc);
+        break;
+    case MullRoomZoneCheck::Forbidden:
+        safe_str(S_("#-1 MULL REGION ASSIGNMENT FORBIDDEN"), buff, bufc);
+        break;
+    }
+}
+
 // Explicit #1 maintenance command. A fixed slot budget bounds allocation
 // work per invocation; seal is an intentional one-time full-world audit.
 void do_mullidentity(dbref executor, dbref caller, dbref enactor, int eval,
@@ -16595,6 +16681,8 @@ static FUN builtin_function_list[] =
     {T("MULLID"),       fun_mullid,       MAX_ARG, 1, 1,     0, CA_WIZARD},
     {T("MULLREF"),      fun_mullref,      MAX_ARG, 1, 1,     0, CA_WIZARD},
     {T("MULLREGIONMEMBERS"), fun_mullregionmembers, MAX_ARG, 3, 3,     0, CA_WIZARD},
+    {T("MULLROOMREVISION"), fun_mullroomrevision, MAX_ARG, 1, 1, 0, CA_WIZARD},
+    {T("MULLROOMZONECHECK"), fun_mullroomzonecheck, MAX_ARG, 3, 3, 0, CA_GOD},
     {T("MULLTOPOLOGY"), fun_mulltopology, MAX_ARG, 2,       2,         0, CA_WIZARD},
     {T("MULLTOPOLOGY2"), fun_mulltopology2, MAX_ARG, 2,     2,         0, CA_WIZARD},
     {T("MULLZONEPATH"), fun_mullzonepath, MAX_ARG, 1,       1,         0, CA_WIZARD},
