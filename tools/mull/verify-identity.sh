@@ -272,6 +272,133 @@ assert len(records("warm.normalized")) == 3
 print("MULL identity-aware topology and reverse index survive warm restart: passed")
 PY
 
+# Typed native mutation: current token, malformed/stale/forbidden inputs,
+# route-cache change across REGIONs, and persisted result.
+cat > commit.in <<'MUX'
+think [setq(0,create(IdentityRegionB,10))][attrib_set(#1/id_region_b,%q0)]
+@set [v(id_region_b)]=REGION
+think [setq(0,create(IdentityRouteSource,10,r))][attrib_set(#1/id_route_source,%q0)]
+@chzone [v(id_route_source)]=[v(id_region)]
+@set [v(id_route_source)]=NAVIGABLE
+@set [v(id_room)]=NAVIGABLE
+@tel me=[v(id_route_source)]
+@open IdentityRoute=[v(id_room)]
+think [attrib_set(#1/id_route_exit,lastcreate(me,e))]
+@tel me=#0
+think MULL_COMMIT_REGION_REF:[v(id_region_b)]
+think MULL_COMMIT_REGION_UUID:[mullid(v(id_region_b))]
+think MULL_COMMIT_EXIT:[v(id_route_exit)]
+think MULL_COMMIT_ROUTE_BEFORE:[route(v(id_route_source),v(id_room))]
+think [attrib_set(#1/id_commit_initial,mullroomrevision(mullid(v(id_room))))]
+think MULL_COMMIT_INITIAL:[v(id_commit_initial)]
+&mull_room_uuid IdentityOwner=[mullid(v(id_room))]
+&mull_rev IdentityOwner=[v(id_commit_initial)]
+@force/now IdentityOwner=@mullroomzone [get(*IdentityOwner/mull_room_uuid)]=[get(*IdentityOwner/mull_rev)],none
+think MULL_COMMIT_MORTAL:[mullroomrevision(mullid(v(id_room)))]
+@mullroomzone [mullid(v(id_room))]=[v(id_commit_initial)]
+@mullroomzone [mullid(v(id_room))]=[v(id_final_revision)],none
+@mullroomzone [mullid(v(id_room))]=[v(id_commit_initial)],[mullid(v(id_thing))]
+@set [v(id_room)]=INHERIT
+think MULL_COMMIT_UNSAFE_CHECK:[mullroomzonecheck(mullid(v(id_room)),v(id_commit_initial),none)]
+@mullroomzone [mullid(v(id_room))]=[v(id_commit_initial)],none
+@set [v(id_room)]=!INHERIT
+think MULL_COMMIT_REJECTED:[mullroomrevision(mullid(v(id_room)))]
+@mullroomzone [mullid(v(id_room))]=[v(id_commit_initial)],[mullid(v(id_region))]
+think MULL_COMMIT_NOOP:[mullroomrevision(mullid(v(id_room)))]
+@mullroomzone [mullid(v(id_room))]=[v(id_commit_initial)],[mullid(v(id_region_b))]
+think MULL_COMMIT_MOVED:[mullroomrevision(mullid(v(id_room)))]
+think MULL_COMMIT_ROUTE_AFTER:[route(v(id_route_source),v(id_room))]
+@mullroomzone [mullid(v(id_room))]=[v(id_commit_initial)],none
+think MULL_COMMIT_AFTER_STALE:[mullroomrevision(mullid(v(id_room)))]
+@shutdown
+MUX
+run < commit.in > commit.log 2>&1
+tr -d '\r' < commit.log > commit.normalized
+commit_value() {
+    sed -n "s/^MULL_COMMIT_$1://p" "$2"
+}
+commit_initial=$(commit_value INITIAL commit.normalized)
+commit_moved=$(commit_value MOVED commit.normalized)
+region_b=$(commit_value REGION_UUID commit.normalized)
+[[ "$commit_initial" =~ ^$uuid/$uuid/[0-9]+/$uuid$ ]]
+[[ "$commit_moved" =~ ^$uuid/$uuid/[0-9]+/$uuid$ ]]
+[[ "$region_b" =~ ^$uuid$ && "$commit_moved" == */"$region_b" ]]
+[[ "$commit_moved" != "$commit_initial" ]]
+for key in MORTAL REJECTED NOOP; do
+    [[ $(commit_value "$key" commit.normalized) == "$commit_initial" ]]
+done
+[[ $(commit_value AFTER_STALE commit.normalized) == "$commit_moved" ]]
+[[ $(commit_value EXIT commit.normalized) =~ ^#[0-9]+$ ]]
+[[ $(commit_value ROUTE_BEFORE commit.normalized) == "$(commit_value EXIT commit.normalized)" ]]
+[[ $(commit_value ROUTE_AFTER commit.normalized) == "$(commit_value EXIT commit.normalized)" ]]
+grep -Fxq 'Usage: @mullroomzone <room-uuid>=<revision>,<region-uuid|none>' commit.normalized
+grep -Fxq '#-1 INVALID MULL REGION' commit.normalized
+grep -Fxq 'MULL_COMMIT_UNSAFE_CHECK:#-1 MULL ROOM HAS FLAGS OR POWERS TO STRIP' commit.normalized
+grep -Fxq '#-1 MULL ROOM HAS FLAGS OR POWERS TO STRIP' commit.normalized
+[[ $(grep -Fxc '#-1 STALE MULL REVISION' commit.normalized) -eq 2 ]]
+[[ $(grep -Fxc 'MULL room membership committed.' commit.normalized) -eq 2 ]]
+room_ref=$(id ROOM_REF setup.normalized)
+region_ref=$(commit_value REGION_REF commit.normalized)
+[[ "$room_ref" =~ ^#[0-9]+$ && "$region_ref" =~ ^#[0-9]+$ ]]
+room_slot=${room_ref:1}
+region_slot=${region_ref:1}
+[[ $(sqlite3 "$db" "SELECT zone FROM objects WHERE dbref=$room_slot;") == "$region_slot" ]]
+echo "MULL typed zone commit validates proposals, updates routes and persists: passed"
+
+# Inject failures only in this disposable database, never in production.
+# AFTER / FAIL deliberately leaves an update in the transaction until the
+# caller rolls it back; BEFORE / IGNORE exercises zero-row conflict handling.
+cat > fault.in <<'MUX'
+think MULL_COMMIT_BEFORE:[mullroomrevision(mullid(v(id_room)))]
+think MULL_COMMIT_FAULT_ROUTE_BEFORE:[route(v(id_route_source),v(id_room))]
+@mullroomzone [mullid(v(id_room))]=[mullroomrevision(mullid(v(id_room)))],none
+think MULL_COMMIT_AFTER:[mullroomrevision(mullid(v(id_room)))]
+think MULL_COMMIT_FAULT_ROUTE:[route(v(id_route_source),v(id_room))]
+@shutdown
+MUX
+for fault in error conflict; do
+    if [[ "$fault" == error ]]; then
+        sqlite3 "$db" "CREATE TRIGGER mull_test_fault AFTER UPDATE OF zone ON objects
+            WHEN OLD.dbref=$room_slot AND OLD.zone=$region_slot AND NEW.zone=-1
+            BEGIN SELECT RAISE(FAIL, 'MULL test storage failure'); END;"
+        expected='#-1 MULL STORAGE ERROR'
+    else
+        sqlite3 "$db" "CREATE TRIGGER mull_test_fault BEFORE UPDATE OF zone ON objects
+            WHEN OLD.dbref=$room_slot AND OLD.zone=$region_slot AND NEW.zone=-1
+            BEGIN SELECT RAISE(IGNORE); END;"
+        expected='#-1 MULL STORAGE CONFLICT'
+    fi
+    run < fault.in > "$fault.log" 2>&1
+    tr -d '\r' < "$fault.log" > "$fault.normalized"
+    grep -Fq 'Warm-started from SQLite database' "$fault.log"
+    grep -Fxq "$expected" "$fault.normalized"
+    before=$(commit_value BEFORE "$fault.normalized")
+    [[ "$before" =~ ^$uuid/$uuid/[0-9]+/$uuid$ && "$before" == */"$region_b" ]]
+    [[ $(commit_value AFTER "$fault.normalized") == "$before" ]]
+    [[ $(commit_value FAULT_ROUTE_BEFORE "$fault.normalized") == "$(commit_value EXIT commit.normalized)" ]]
+    [[ $(commit_value FAULT_ROUTE "$fault.normalized") == "$(commit_value FAULT_ROUTE_BEFORE "$fault.normalized")" ]]
+    [[ $(sqlite3 "$db" "SELECT zone FROM objects WHERE dbref=$room_slot;") == "$region_slot" ]]
+    sqlite3 "$db" 'DROP TRIGGER mull_test_fault;'
+done
+echo "MULL SQLite write failure and zero-row conflict leave world and revision unchanged: passed"
+
+# Re-run the exact proposal path with no fault injection. Verify durable
+# detach, then warm-start again to check the persisted membership.
+run < fault.in > recovered.log 2>&1
+tr -d '\r' < recovered.log > recovered.normalized
+grep -Fxq 'MULL room membership committed.' recovered.normalized
+before=$(commit_value BEFORE recovered.normalized)
+after=$(commit_value AFTER recovered.normalized)
+[[ "$before" == */"$region_b" && "$after" =~ ^$uuid/$uuid/[0-9]+/none$ ]]
+[[ "$before" != "$after" ]]
+[[ $(sqlite3 "$db" "SELECT zone FROM objects WHERE dbref=$room_slot;") == "-1" ]]
+printf '%s\n' 'think MULL_COMMIT_RESTART:[mullroomrevision(mullid(v(id_room)))]' '@shutdown' > commit-warm.in
+run --readonly < commit-warm.in > commit-warm.log 2>&1
+tr -d '\r' < commit-warm.log > commit-warm.normalized
+grep -Fq 'Warm-started from SQLite database' commit-warm.log
+[[ $(commit_value RESTART commit-warm.normalized) =~ ^$uuid/$uuid/[0-9]+/none$ ]]
+echo "MULL typed detach recovers after storage failures and survives restart: passed"
+
 # Native dbconvert must preserve UUIDs without treating them as softcode.
 query='SELECT object,attrnum,CAST(value AS TEXT) FROM attributes WHERE attrnum IN (235,236) ORDER BY object,attrnum;'
 sqlite3 "$db" "$query" > original.ids
@@ -298,7 +425,7 @@ echo "MULL sealed identity loss rejected without regeneration: passed"
 high=$(sqlite3 "$db" 'SELECT max(object) FROM attributes WHERE attrnum=235;')
 [[ "$high" -ge 32 && "$high" -lt 64 ]]
 sqlite3 "$db" "DELETE FROM attributes WHERE (object=0 AND attrnum=236) OR (object=$high AND attrnum=235);"
-printf '%s\n' '@mullidentity status' 'think MULL_ID_LEGACY:[mullid(#0)]' 'think MULL_ID_LEGACY_READ:[mullref(mullid(#1))]' 'think MULL_TOPO_LEGACY:[mulltopology2(0,1)]' 'think MULL_REV_UNSEALED:[mullroomrevision(mullid(v(id_room)))]' 'think MULL_REV_UNSEALED_CHECK:[mullroomzonecheck(mullid(v(id_room)),v(id_final_revision),none)]' '@shutdown' > legacy.in
+printf '%s\n' '@mullidentity status' 'think MULL_ID_LEGACY:[mullid(#0)]' 'think MULL_ID_LEGACY_READ:[mullref(mullid(#1))]' 'think MULL_TOPO_LEGACY:[mulltopology2(0,1)]' 'think MULL_REV_UNSEALED:[mullroomrevision(mullid(v(id_room)))]' 'think MULL_REV_UNSEALED_CHECK:[mullroomzonecheck(mullid(v(id_room)),v(id_final_revision),none)]' '@mullroomzone [mullid(v(id_room))]=[v(id_final_revision)],none' '@shutdown' > legacy.in
 run --readonly < legacy.in > legacy.log 2>&1
 tr -d '\r' < legacy.log > legacy.normalized
 grep -Fxq 'MULL identity coverage: unsealed.' legacy.normalized
@@ -307,6 +434,7 @@ grep -Fxq 'MULL_ID_LEGACY_READ:#-1 MULL IDENTITY NOT SEALED' legacy.normalized
 grep -Fxq 'MULL_TOPO_LEGACY:#-1 MULL IDENTITY NOT SEALED' legacy.normalized
 grep -Fxq 'MULL_REV_UNSEALED:#-1 MULL IDENTITY NOT SEALED' legacy.normalized
 grep -Fxq 'MULL_REV_UNSEALED_CHECK:#-1 MULL IDENTITY NOT SEALED' legacy.normalized
+grep -Fxq '#-1 MULL IDENTITY NOT SEALED' legacy.normalized
 [[ $(sqlite3 "$db" 'SELECT count(*) FROM attributes WHERE object=0 AND attrnum=235;') == 0 ]]
 echo "MULL native identity legacy missing ID remains unassigned: passed"
 

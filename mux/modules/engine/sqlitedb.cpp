@@ -13,6 +13,7 @@
 #include "sqlitedb.h"
 #include "engine_api.h"
 #include <cstring>
+#include <cstdlib>
 #include <cstdio>
 #include <ctime>
 #include <string>
@@ -1386,6 +1387,71 @@ bool CSQLiteDB::UpdateOwner(dbref obj, dbref val)    { return UpdateSingleField(
 bool CSQLiteDB::UpdateParent(dbref obj, dbref val)   { return UpdateSingleField(m_stmtUpdateParent, obj, val); }
 bool CSQLiteDB::UpdateZone(dbref obj, dbref val)     { return UpdateSingleField(m_stmtUpdateZone, obj, val); }
 bool CSQLiteDB::UpdatePennies(dbref obj, int val)    { return UpdateSingleField(m_stmtUpdatePennies, obj, val); }
+
+// This is intentionally not UpdateSingleField: a write-through setter
+// cannot distinguish a missing row, and cannot publish uncommitted changes.
+CSQLiteDB::ZoneCAS CSQLiteDB::CompareAndSetZone(dbref obj, dbref expected,
+    dbref desired, FLAG f1, FLAG f2, FLAG f3, POWER p1, POWER p2)
+{
+    if (!m_db || !sqlite3_get_autocommit(m_db))
+    {
+        return ZoneCAS::Error; // Never commit or roll back someone else's work.
+    }
+    // No live cursors/statements may straddle this transaction boundary.
+    for (sqlite3_stmt *active = sqlite3_next_stmt(m_db, nullptr); active;
+         active = sqlite3_next_stmt(m_db, active))
+    {
+        if (sqlite3_stmt_busy(active))
+        {
+            return ZoneCAS::Error;
+        }
+    }
+
+    sqlite3_stmt *stmt = nullptr;
+    const char *sql = "UPDATE objects SET zone=?1 WHERE dbref=?2 AND zone=?3"
+        " AND flags1=?4 AND flags2=?5 AND flags3=?6 AND powers1=?7 AND powers2=?8";
+    if (sqlite3_prepare_v2(m_db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    {
+        sqlite3_finalize(stmt);
+        return ZoneCAS::Error;
+    }
+    if (sqlite3_bind_int(stmt, 1, desired) != SQLITE_OK ||
+        sqlite3_bind_int(stmt, 2, obj) != SQLITE_OK ||
+        sqlite3_bind_int(stmt, 3, expected) != SQLITE_OK ||
+        sqlite3_bind_int(stmt, 4, static_cast<int>(f1)) != SQLITE_OK ||
+        sqlite3_bind_int(stmt, 5, static_cast<int>(f2)) != SQLITE_OK ||
+        sqlite3_bind_int(stmt, 6, static_cast<int>(f3)) != SQLITE_OK ||
+        sqlite3_bind_int(stmt, 7, p1) != SQLITE_OK ||
+        sqlite3_bind_int(stmt, 8, p2) != SQLITE_OK ||
+        sqlite3_exec(m_db, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) != SQLITE_OK)
+    {
+        sqlite3_finalize(stmt);
+        return ZoneCAS::Error;
+    }
+
+    const int rc = sqlite3_step(stmt);
+    const int changed = rc == SQLITE_DONE ? sqlite3_changes(m_db) : 0;
+    const int finalized = sqlite3_finalize(stmt);
+    if (rc == SQLITE_DONE && finalized == SQLITE_OK && changed == 1 && Commit())
+    {
+        ++m_stats.obj_updates;
+        return ZoneCAS::Applied;
+    }
+
+    // Roll back even a zero-row or SQLITE_FAIL result. Never leave an open
+    // transaction that a subsequent unrelated write could accidentally commit.
+    if (!sqlite3_get_autocommit(m_db))
+    {
+        Rollback();
+        if (!sqlite3_get_autocommit(m_db))
+        {
+            fprintf(stderr, "MULL zone CAS: cannot roll back owned transaction; stopping engine.\n");
+            std::abort();
+        }
+    }
+    return rc == SQLITE_DONE && finalized == SQLITE_OK && changed == 0
+        ? ZoneCAS::Conflict : ZoneCAS::Error;
+}
 
 bool CSQLiteDB::UpdateFlags(dbref obj, FLAG f1, FLAG f2, FLAG f3)
 {

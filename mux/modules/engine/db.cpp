@@ -4068,6 +4068,46 @@ MullRoomZoneCheck mull_room_zone_check(dbref executor, dbref room,
     return MullRoomZoneCheck::Ready;
 }
 
+// First typed mutation: revalidate in the engine thread, commit SQLite
+// before publishing the new zone or invalidating derived routing state.
+MullRoomZoneCheck mull_room_zone_commit(dbref executor, dbref room,
+    const UTF8 *expected, dbref destination)
+{
+    const auto status = mull_room_zone_check(executor, room, expected, destination);
+    if (status != MullRoomZoneCheck::Ready)
+    {
+        return status;
+    }
+    if (mudstate.bSQLiteLoading || !g_pSQLiteBackend)
+    {
+        return MullRoomZoneCheck::StorageError;
+    }
+
+    const dbref old_zone = Zone(room);
+    const auto result = g_pSQLiteBackend->GetDB().CompareAndSetZone(
+        room, old_zone, destination, Flags(room), Flags2(room), Flags3(room),
+        Powers(room), Powers2(room));
+    if (result != CSQLiteDB::ZoneCAS::Applied)
+    {
+        Log.tinyprintf(T("MULL room zone commit rejected by SQLite: room=#%d" ENDLINE), room);
+        return result == CSQLiteDB::ZoneCAS::Conflict
+            ? MullRoomZoneCheck::StorageConflict : MullRoomZoneCheck::StorageError;
+    }
+    if (old_zone != destination)
+    {
+        // Do not use s_Zone: it would issue a second, unchecked SQL write.
+        db[room].zone = destination;
+        mull_room_zone_changed(room);
+        if (Navigable(room))
+        {
+            route_invalidate_zone(old_zone);
+            route_invalidate_zone(destination);
+            route_invalidate_meta();
+        }
+    }
+    return MullRoomZoneCheck::Ready;
+}
+
 // Check loaded native databases before the usual reference-repair pass can
 // silently reinterpret an invalid REGION tree. No writes or lock evaluation.
 dbref mull_region_world_error()

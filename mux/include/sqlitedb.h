@@ -84,6 +84,11 @@ public:
     bool UpdateOwner(dbref obj, dbref val);
     bool UpdateParent(dbref obj, dbref val);
     bool UpdateZone(dbref obj, dbref val);
+    // Single-object compare-and-set, owning its own transaction. Compare the
+    // persisted security fields as well as the expected direct zone.
+    enum class ZoneCAS { Applied, Conflict, Error };
+    ZoneCAS CompareAndSetZone(dbref obj, dbref expected, dbref desired,
+        FLAG f1, FLAG f2, FLAG f3, POWER p1, POWER p2);
     bool UpdatePennies(dbref obj, int val);
     bool UpdateFlags(dbref obj, FLAG f1, FLAG f2, FLAG f3);
     bool UpdatePowers(dbref obj, POWER p1, POWER p2);
