@@ -4165,7 +4165,9 @@ static void mull_append_ref(std::string &out, dbref obj,
     {
         out += "live\",\"kind\":\"";
         out += mull_object_kind(obj);
-        out += "\",\"created\":";
+        out += "\",\"region\":";
+        out += mull_is_region(obj) ? "true" : "false";
+        out += ",\"created\":";
         int64_t created = creation_seconds(obj);
         if (0 == created)
         {

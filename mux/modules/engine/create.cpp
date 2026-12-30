@@ -35,6 +35,7 @@ static dbref parse_linkable_room(const dbref player, const UTF8 *room_name)
         return NOTHING;
     }
     else if (  !Has_contents(room)
+            || mull_is_region(room)
             || !Linkable(player, room))
     {
         notify_quiet(player, M_("You can’t link to that."));
@@ -51,7 +52,7 @@ static dbref parse_linkable_room(const dbref player, const UTF8 *room_name)
 //
 static void open_exit(const dbref player, dbref loc, UTF8 *direction, UTF8 *linkto)
 {
-    if (!Good_obj(loc))
+    if (!Good_obj(loc) || mull_is_region(loc))
     {
         return;
     }
@@ -193,6 +194,11 @@ void do_open(const dbref executor, const dbref caller, const dbref enactor, cons
 
 void link_exit(const dbref player, const dbref exit, const dbref dest)
 {
+    if (mull_is_region(dest))
+    {
+        notify_quiet(player, T("REGION objects are not link destinations."));
+        return;
+    }
     // Make sure we can link there
     //
     if (  dest != HOME
@@ -332,6 +338,11 @@ void do_link
         if (!Has_contents(room))
         {
             notify_quiet(executor, M_("Can’t link to an exit."));
+            break;
+        }
+        if (mull_is_region(room))
+        {
+            notify_quiet(executor, T("REGION objects are not home destinations."));
             break;
         }
         if (  !can_set_home(executor, thing, room)
@@ -1195,6 +1206,18 @@ void do_destroy(const dbref executor, const dbref caller, dbref enactor, const i
     //
     if (match_status(executor, thing) == NOTHING)
     {
+        return;
+    }
+
+    if (mull_is_region(thing))
+    {
+        notify_quiet(executor, T("Detach and clear REGION before destroying it."));
+        return;
+    }
+
+    if (isPlayer(thing) && mull_region_owner_has_regions(thing))
+    {
+        notify_quiet(executor, T("Transfer REGION ownership before destroying this player."));
         return;
     }
 

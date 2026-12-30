@@ -382,6 +382,11 @@ void do_toad
         notify_quiet(executor, M_("Try @destroy instead."));
         return;
     }
+    if (mull_region_owner_has_regions(victim))
+    {
+        notify_quiet(executor, T("Transfer REGION ownership before toading this player."));
+        return;
+    }
     if (No_Destroy(victim))
     {
         notify_quiet(executor, M_("You can’t toad that player."));

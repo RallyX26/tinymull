@@ -1941,6 +1941,7 @@ static int zonecmdtest(dbref player, const UTF8 *cmd)
         {
             dbref zone = Zone(loc);
             if (  Good_obj(zone)
+               && !mull_is_region(zone)
                && (  isRoom(zone)
                   || isThing(zone)))
             {
@@ -2937,7 +2938,7 @@ UTF8 *process_command
             {
                 // try matching commands on area zone object.
                 //
-                if (!No_Command(zone_loc))
+                if (!mull_is_region(zone_loc) && !No_Command(zone_loc))
                 {
                     succ |= atr_match(zone_loc, executor, AMATCH_CMD,
                        LowerCaseCommand, preserve_cmd, true);
@@ -2953,6 +2954,7 @@ UTF8 *process_command
         //
         if (  !succ
            && Good_obj(zone)
+           && !mull_is_region(zone)
            && !No_Command(zone)
            && zone_loc != zone)
         {

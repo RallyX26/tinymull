@@ -142,6 +142,12 @@ const UTF8 *CGuests::Create(DESC *d)
 
         if (!Connected(guest_player))
         {
+            // Resetting a Wizard guest would orphan its REGION metadata.
+            if ((Flags(guest_player) & WIZARD) &&
+                mull_region_owner_has_regions(guest_player))
+            {
+                continue;
+            }
             // Lets try to grab our own name, if we don't have it.
             //
             bool bAlias = false;
@@ -164,6 +170,7 @@ const UTF8 *CGuests::Create(DESC *d)
             // Copy flags from guest prototype.
             //
             db[guest_player].fs = db[mudconf.guest_char].fs;
+            db[guest_player].fs.word[FLAG_WORD3] &= ~MULL_REGION;
 
             // Strip flags, enforce PLAYER type.
             //
@@ -187,7 +194,7 @@ const UTF8 *CGuests::Create(DESC *d)
 
             move_object(guest_player, mudconf.start_room);
             s_Pennies(guest_player, Pennies(mudconf.guest_char));
-            s_Zone(guest_player, Zone(mudconf.guest_char));
+            s_Zone(guest_player, mull_is_region(Zone(mudconf.guest_char)) ? NOTHING : Zone(mudconf.guest_char));
             s_Parent(guest_player, Parent(mudconf.guest_char));
 
             // Wipe the attributes.
@@ -330,6 +337,7 @@ dbref CGuests::MakeGuestChar(void)
     // Copy flags from guest prototype and restore the player type.
     //
     FLAGSET f = db[mudconf.guest_char].fs;
+    f.word[FLAG_WORD3] &= ~MULL_REGION;
     f.word[FLAG_WORD1] |= TYPE_PLAYER;
     db[player].fs = f;
 
@@ -345,7 +353,7 @@ dbref CGuests::MakeGuestChar(void)
     SetClearFlags(player, aClearFlags, nullptr);
 
     s_Pennies(player, Pennies(mudconf.guest_char));
-    s_Zone(player, Zone(mudconf.guest_char));
+    s_Zone(player, mull_is_region(Zone(mudconf.guest_char)) ? NOTHING : Zone(mudconf.guest_char));
     s_Parent(player, Parent(mudconf.guest_char));
 
     // Copy the attributes.
@@ -366,7 +374,7 @@ void CGuests::DestroyGuestChar(dbref guest)
 {
     // Don't destroy anything not a guest.
     //
-    if (!Guest(guest))
+    if (!Guest(guest) || mull_region_owner_has_regions(guest))
     {
         return;
     }

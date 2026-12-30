@@ -46,3 +46,6 @@ echo "Compiler: $(c++ --version | head -n 1)"
 make -j"${JOBS:-2}" install
 make test-buildconfig EXPECT_CONFIG="jit=$expected_jit stubslave=no"
 make "$target" EXPECT_CONFIG="jit=$expected_jit stubslave=no"
+
+# Dedicated native SQLite lifecycle check (not just the flatfile smoke corpus).
+bash tools/mull/verify-region-restart.sh

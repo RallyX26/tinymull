@@ -1143,6 +1143,10 @@ MUX_RESULT CObjectInfo::SetFlags(dbref obj, int word, unsigned int flags)
     {
         return MUX_E_INVALIDARG;
     }
+    if (!mull_region_raw_flags_allowed(obj, word, flags))
+    {
+        return MUX_E_INVALIDARG;
+    }
     s_Flags(obj, word, flags);
     return MUX_S_OK;
 }
@@ -3524,6 +3528,18 @@ MUX_RESULT CGameEngine::LoadGame(const UTF8 *configFile,
         }
     }
 
+    // TinyMULL: fail closed on inconsistent persisted REGION metadata.
+    // This is a diagnostic gate, not a migration or automatic repair.
+    const dbref region_error = mull_region_world_error();
+    if (region_error != NOTHING)
+    {
+        STARTLOG(LOG_ALWAYS, "INI", "LOAD")
+        log_text(T("Invalid REGION metadata at object #"));
+        log_number(region_error);
+        ENDLOG
+        return MUX_E_FAIL;
+    }
+
     // Repair any out-of-range object field dbrefs from the loaded database
     // (#810).  No-op for a valid DB; prevents OOB at use (e.g. DOLIST chain
     // walks) for a corrupt/malicious one.  Covers both the warm (SQLite) and
@@ -4061,6 +4077,11 @@ MUX_RESULT CGameEngine::WaitQueue(dbref executor, dbref caller,
 
 MUX_RESULT CGameEngine::MoveObject(dbref thing, dbref dest)
 {
+    if (mull_is_region(dest) ||
+        (dest == HOME && Good_obj(thing) && mull_is_region(Home(thing))))
+    {
+        return MUX_E_INVALIDARG;
+    }
     move_object(thing, dest);
     return MUX_S_OK;
 }

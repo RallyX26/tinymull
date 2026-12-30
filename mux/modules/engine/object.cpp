@@ -381,6 +381,7 @@ bool can_set_home(dbref player, dbref thing, dbref home)
 {
     if (  !Good_obj(player)
        || !Good_obj(home)
+       || mull_is_region(home)
        || thing == home)
     {
         return false;
@@ -743,7 +744,10 @@ dbref create_obj(dbref player, int objtype, const UTF8 *name, int cost)
         s_Parent(obj, NOTHING);
     }
 
-    if (mudconf.autozone && player != NOTHING)
+    // REGION membership is explicit; default flags and autozone cannot
+    // promote objects or silently create an invalid region member.
+    f.word[FLAG_WORD3] &= ~MULL_REGION;
+    if (mudconf.autozone && player != NOTHING && !mull_is_region(Zone(player)))
     {
         s_Zone(obj, Zone(player));
     }

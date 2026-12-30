@@ -1,6 +1,6 @@
 # TinyMULL M1.2a: Native zone ancestry preflight
 
-Status: experimental read-only precursor to REGION (issue #3). Full engine CI pending.
+Status: merged read-only precursor to REGION (PR #9, issue #3). Both JIT and interpreter CI passed: 61 test targets passed, 13 configuration-dependent skips, all five ancestry assertions passed in both configurations. M1.2b adds [strict spatial REGIONs](regions.md).
 
 ## Why preflight first?
 
@@ -44,7 +44,7 @@ On non-ok statuses the ancestors are diagnostic **only**, and terminal uses the 
 
 ## Flag allocation and subsequent work
 
-The current three-word flag layout has apparent gaps in word 3, including 0x00080000, but the flag remains **unallocated** pending compatibility review of historical flatfiles, converters and default/stripped/clone flags. Allocate and register REGION only with the guarded lifecycle/assignment changes in place. Do not expose a flag that changes no permissions or allows uncontrolled conversion.
+At M1.2a, the flag was deliberately unallocated. M1.2b proposes word 3 bit 0x00080000 after reviewing the native layout and conversion mappings; see its separate lifecycle and compatibility contract. Do not expose a flag that changes no permissions or allows uncontrolled conversion.
 
 - Only explicit REGION-flagged live THINGs may serve as geographic ancestors. Rooms can belong to a direct region; nested regions form a tree. A room's Location (dropto) is not membership.
 - Validate all write-side pathways, including flag set/unset, @chzone into/out of/within a region, autozone, clone, reparenting subtree depth, destruction/recycle, loads and imports.

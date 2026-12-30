@@ -171,18 +171,22 @@ void move_object(dbref thing, dbref dest)
 {
     dbref src = Location(thing);
 
+    // Resolve HOME and reject REGION metadata before altering contents.
+    if (dest == HOME)
+    {
+        dest = Home(thing);
+    }
+    if (mull_is_region(dest))
+    {
+        notify(thing, T("REGION objects are not physical destinations."));
+        return;
+    }
+
     // Remove from the source location
     //
     if (src != NOTHING)
     {
         s_Contents(src, remove_first(Contents(src), thing));
-    }
-
-    // Special check for HOME
-    //
-    if (dest == HOME)
-    {
-        dest = Home(thing);
     }
 
     // Add to destination location
@@ -330,6 +334,11 @@ void move_via_generic(dbref thing, dbref dest, dbref cause, int hush)
     {
         dest = Home(thing);
     }
+    if (mull_is_region(dest))
+    {
+        notify(thing, T("REGION objects are not physical destinations."));
+        return;
+    }
 
     dbref src = Location(thing);
     bool canhear = Hearer(thing);
@@ -348,6 +357,11 @@ static void move_via_exit(dbref thing, dbref dest, dbref cause, dbref exit, int 
     if (dest == HOME)
     {
         dest = Home(thing);
+    }
+    if (mull_is_region(dest))
+    {
+        notify(thing, T("REGION objects are not physical destinations."));
+        return;
     }
     dbref src = Location(thing);
     bool canhear = Hearer(thing);
@@ -382,6 +396,13 @@ static void move_via_exit(dbref thing, dbref dest, dbref cause, dbref exit, int 
 
 bool move_via_teleport(dbref thing, dbref dest, dbref cause, int hush)
 {
+    // Preserve legacy HOME lock behavior; resolve only for this preflight.
+    if (mull_is_region(dest) ||
+        (dest == HOME && !isExit(thing) && mull_is_region(Home(thing))))
+    {
+        notify(thing, T("REGION objects are not physical destinations."));
+        return false;
+    }
     dbref curr;
     int count;
     const UTF8 *failmsg;
@@ -495,6 +516,11 @@ void move_exit(dbref player, dbref exit, bool divest, const UTF8 *failmsg, int h
     if (loc == HOME)
     {
         loc = Home(player);
+    }
+    if (mull_is_region(loc))
+    {
+        notify(player, T("REGION objects are not physical destinations."));
+        return;
     }
 
 #ifdef WOD_REALMS
@@ -959,6 +985,11 @@ void do_drop(dbref executor, dbref caller, dbref enactor, int eval, int key, UTF
 
 void do_enter_internal(dbref player, dbref thing, bool quiet)
 {
+    if (mull_is_region(thing))
+    {
+        notify(player, T("REGION objects are metadata, not physical containers."));
+        return;
+    }
     int oattr, aattr;
 
     if (!Enter_ok(thing) && !Controls(player, thing))

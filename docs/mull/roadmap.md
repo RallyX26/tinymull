@@ -26,8 +26,8 @@ Milestones are ordered engineering gates, not promises of specific dates.
 ## M1 engineering slices
 
 - [x] M1.1: [native topology read probe](topology-read.md), PR #8 merged and master CI green.
-- [ ] M1.2a: [bounded native zone ancestry preflight](region-ancestry.md), issue #3.
-- [ ] M1.2b: REGION flag compatibility, strict guarded membership and administrative lifecycle.
+- [x] M1.2a: [bounded native zone ancestry preflight](region-ancestry.md), PR #9 merged; both CI configurations passed.
+- [ ] M1.2b: [REGION flag compatibility, strict guarded membership and administrative lifecycle](regions.md), implementation draft; full engine smoke acceptance pending (issue #3).
 - [ ] M1.2c: REGION administrative inspection and movement boundaries.
 - [ ] Durable identities, revisions and typed mutation boundary.
 
