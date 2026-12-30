@@ -1,6 +1,6 @@
 # M1.4b — native room membership commit
 
-Status: pending both engine CI lanes. The first typed operation is intentionally limited to one room's direct REGION field.
+Status: merged in PR #16 after CI run #24 passed both engine lanes. The first typed operation is intentionally limited to one room's direct REGION field.
 
 ## Native contract
 
