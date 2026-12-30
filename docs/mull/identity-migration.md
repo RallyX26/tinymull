@@ -1,6 +1,6 @@
 # M1.3b1 — migration and coverage seal
 
-Status: implementation pending both engine CI lanes. M1.3a merged in PR #12.
+Status: verified and merged in PR #13. Run #18: JIT 31/37 and interpreter 30/37, zero failures; all nine native identity and migration gates passed in both lanes. M1.3a merged in PR #12.
 
 ## Operator contract
 

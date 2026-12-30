@@ -893,6 +893,7 @@ bool mull_region_rezone_allowed(dbref subject, dbref zone, dbref executor);
 dbref mull_region_world_error();
 // MULL immutable identity; restore is restricted to native flatfile loading.
 bool mull_identity_valid(const UTF8 *value, size_t length);
+dbref mull_identity_lookup(const UTF8 *value, size_t length);
 bool mull_identity_restore(dbref obj, const UTF8 *value, size_t length);
 bool mull_identity_allocate(dbref obj);
 dbref mull_identity_world_error();

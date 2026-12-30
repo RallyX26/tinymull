@@ -30,8 +30,8 @@ Milestones are ordered engineering gates, not promises of specific dates.
 - [x] M1.2b: [REGION flag compatibility, strict guarded membership and administrative lifecycle](regions.md), PR #10 merged; run #12 verified ownership guards, SQLite restart and corrupt-hierarchy rejection (issue #3).
 - [x] M1.2c: [REGION administrative inspection and virtual visits](region-inspection.md), PR #11 merged after run #14 verified both CI lanes (issue #3).
 - [x] M1.3a: [native object UUID allocation and read probe](object-identities.md), PR #12 merged after [run #16](https://github.com/RallyX26/tinymull/actions/runs/52792606013) verified both engine configurations and all identity lifecycle gates.
-- [ ] M1.3b1: [bounded explicit legacy migration and persistent coverage seal](identity-migration.md), pending both engine CI configurations.
-- [ ] M1.3b2: versioned topology identity contract and reverse lookup.
+- [x] M1.3b1: [bounded explicit legacy migration and persistent coverage seal](identity-migration.md), PR #13 merged after [run #18](https://github.com/RallyX26/tinymull/actions/runs/52819559588) verified both configurations and all nine identity/migration gates.
+- [ ] M1.3b2: [versioned topology identity contract and reverse lookup](topology-identity.md), pending both engine CI configurations.
 - [ ] Revisions and typed mutation boundary.
 
 ## Initial vertical slice

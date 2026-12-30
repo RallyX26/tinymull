@@ -48,8 +48,15 @@ cat > setup.in <<'MUX'
 @pcreate IdentityOwner=pass
 think [setq(0,create(IdentityRoom,10,r))][attrib_set(#1/id_room,%q0)]
 think [setq(0,create(IdentityThing,10))][attrib_set(#1/id_thing,%q0)]
-@open IdentityExit
+think [setq(0,create(IdentityRegion,10))][attrib_set(#1/id_region,%q0)]
+@set [v(id_region)]=REGION
+@chzone [v(id_room)]=[v(id_region)]
+@open IdentityExit=[v(id_room)]
 think [setq(0,num(IdentityExit))][attrib_set(#1/id_exit,%q0)]
+@open IdentityUnlinked
+think [setq(0,num(IdentityUnlinked))][attrib_set(#1/id_unlinked,%q0)]
+@open IdentityHome=home
+think [setq(0,num(IdentityHome))][attrib_set(#1/id_home,%q0)]
 think [setq(0,clone(v(id_thing),IdentityClone))][attrib_set(#1/id_clone,%q0)]
 think MULL_ID_LIMBO:[mullid(#0)]
 think MULL_ID_WIZARD:[mullid(#1)]
@@ -58,6 +65,23 @@ think MULL_ID_ROOM:[mullid(v(id_room))]
 think MULL_ID_THING:[mullid(v(id_thing))]
 think MULL_ID_EXIT:[mullid(v(id_exit))]
 think MULL_ID_CLONE:[mullid(v(id_clone))]
+think MULL_ID_REGION:[mullid(v(id_region))]
+think MULL_ID_REF_ROOM:[mullref(mullid(v(id_room)))]
+think MULL_ID_ROOM_REF:[v(id_room)]
+think MULL_ID_REF_PLAYER:[mullref(mullid(num(*IdentityOwner)))]
+think MULL_ID_PLAYER_REF:[num(*IdentityOwner)]
+think MULL_ID_REF_INVALID:[mullref(bogus)]
+think MULL_ID_REF_UNKNOWN:[mullref(00000000-0000-4000-8000-000000000000)]
+think MULL_TOPO_ROOM:[mulltopology2(mid(v(id_room),1,20),1)]
+think MULL_TOPO_REGION:[mulltopology2(mid(v(id_region),1,20),1)]
+think MULL_TOPO_LINKED:[mulltopology2(mid(v(id_exit),1,20),1)]
+think MULL_TOPO_UNLINKED:[mulltopology2(mid(v(id_unlinked),1,20),1)]
+think MULL_TOPO_HOME:[mulltopology2(mid(v(id_home),1,20),1)]
+think MULL_TOPO_V1:[mulltopology(mid(v(id_room),1,20),1)]
+think MULL_TOPO_SKIP:[mulltopology2(mid(v(id_thing),1,20),1)]
+think MULL_TOPO_PAGE:[mulltopology2(0,8)]
+think MULL_TOPO_TAIL:[mulltopology2(json_query(mulltopology2(0,1),get,$.db_top),1)]
+think MULL_TOPO_INVALID:[mulltopology2(0,9)]
 @name [v(id_thing)]=RenamedIdentityThing
 @chown [v(id_thing)]=IdentityOwner
 @wipe [v(id_thing)]/*
@@ -65,10 +89,12 @@ think MULL_ID_CLONE:[mullid(v(id_clone))]
 think MULL_ID_EDITED:[mullid(v(id_thing))]
 think MULL_ID_BAD:[mullid(IdentityRoom)]
 think [setq(0,create(IdentityDoomed,10))][attrib_set(#1/id_doomed,%q0)]
-think MULL_ID_DOOMED:[mullid(v(id_doomed))]
+think [attrib_set(#1/id_doomed_uuid,mullid(v(id_doomed)))]
+think MULL_ID_DOOMED:[v(id_doomed_uuid)]
 think MULL_ID_DOOMED_REF:[v(id_doomed)]
 @destroy/instant [v(id_doomed)]
 think MULL_ID_DESTROYED:[mullid(v(id_doomed))]
+think MULL_ID_REF_DESTROYED:[mullref(v(id_doomed_uuid))]
 @shutdown
 MUX
 run < setup.in > setup.log 2>&1
@@ -87,6 +113,55 @@ done
 grep -Fxq 'MULL_ID_BAD:#-1 INVALID MULL OBJECT' setup.normalized
 grep -Fxq 'MULL_ID_DESTROYED:#-1 INVALID MULL OBJECT' setup.normalized
 echo "MULL native identity create, clone, edits and destruction: passed"
+[[ $(id REF_ROOM setup.normalized) == "$(id ROOM_REF setup.normalized)" ]]
+[[ $(id REF_PLAYER setup.normalized) == "$(id PLAYER_REF setup.normalized)" ]]
+grep -Fxq 'MULL_ID_REF_INVALID:#-1 INVALID MULL ID' setup.normalized
+grep -Fxq 'MULL_ID_REF_UNKNOWN:#-1 MULL ID NOT FOUND' setup.normalized
+grep -Fxq 'MULL_ID_REF_DESTROYED:#-1 MULL ID NOT FOUND' setup.normalized
+grep -Fxq 'MULL_TOPO_INVALID:#-1 INVALID TOPOLOGY PAGE' setup.normalized
+python3 - <<'PY'
+import json, pathlib, re
+lines = dict(line.split(":", 1) for line in pathlib.Path("setup.normalized").read_text().splitlines()
+             if line.startswith(("MULL_ID_", "MULL_TOPO_")))
+def page(key):
+    p = json.loads(lines["MULL_TOPO_" + key])
+    assert p["schema"] == 2 and p["coverage"] == "sealed", p
+    return p
+def record(key):
+    p = page(key)
+    assert len(p["records"]) == 1, p
+    rec = p["records"][0]
+    assert p["cursor"] == rec["id"]["dbref"], p
+    for ref in rec.values():
+        if ref is None:
+            continue
+        if ref["state"] == "live":
+            assert re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", ref["uuid"]), ref
+        else:
+            assert ref["uuid"] is None, ref
+    return rec
+room, region, linked = map(record, ("ROOM", "REGION", "LINKED"))
+assert room["id"]["uuid"] == lines["MULL_ID_ROOM"]
+assert room["id"]["kind"] == "room" and not room["id"]["region"]
+assert region["id"]["uuid"] == lines["MULL_ID_REGION"] and region["id"]["region"]
+assert region["id"]["kind"] == "thing"
+assert room["zone"] == region["id"] and room["zone_parent"]["state"] == "none"
+assert linked["id"]["uuid"] == lines["MULL_ID_EXIT"]
+assert linked["source"]["uuid"] == lines["MULL_ID_LIMBO"]
+assert linked["destination"] == room["id"]
+assert record("UNLINKED")["destination"] == {"dbref": -1, "state": "unlinked", "uuid": None}
+assert record("HOME")["destination"] == {"dbref": -3, "state": "home", "uuid": None}
+v1 = json.loads(lines["MULL_TOPO_V1"])
+assert v1["schema"] == 1 and "coverage" not in v1
+assert "uuid" not in v1["records"][0]["id"]
+p = page("SKIP")
+assert p["records"] == [] and p["next"] == p["cursor"] + 1
+p = page("PAGE")
+assert p["next"] == min(8, p["db_top"]) and len(p["records"]) <= 8
+p = page("TAIL")
+assert p["records"] == [] and p["next"] is None and p["cursor"] == p["db_top"]
+print("MULL identity-aware topology, UUID reverse lookup and bounds: passed")
+PY
 
 dbs=(ids.d/*.sqlite)
 [[ ${#dbs[@]} -eq 1 && -f "${dbs[0]}" ]]
@@ -99,6 +174,12 @@ think MULL_ID_CLONE:[mullid(v(id_clone))]
 think [setq(0,create(IdentityReplacement,10))][attrib_set(#1/id_replacement,%q0)]
 think MULL_ID_REUSED_REF:[v(id_replacement)]
 think MULL_ID_REUSED:[mullid(v(id_replacement))]
+think MULL_ID_REF_REUSED:[mullref(mullid(v(id_replacement)))]
+think MULL_ID_REF_RETIRED:[mullref(v(id_doomed_uuid))]
+think MULL_ID_REF_ROOM:[mullref(mullid(v(id_room)))]
+think MULL_TOPO_ROOM:[mulltopology2(mid(v(id_room),1,20),1)]
+think MULL_TOPO_REGION:[mulltopology2(mid(v(id_region),1,20),1)]
+think MULL_TOPO_LINKED:[mulltopology2(mid(v(id_exit),1,20),1)]
 MUX
 # Force a migration fixture whose high slots cannot fit in the first page.
 for i in $(seq 1 34); do
@@ -115,6 +196,19 @@ done
 [[ $(id REUSED warm.normalized) =~ ^$uuid$ ]]
 [[ $(id REUSED warm.normalized) != "$(id DOOMED setup.normalized)" ]]
 echo "MULL native identity warm reload and recycled dbref: passed"
+[[ $(id REF_ROOM warm.normalized) == "$(id ROOM_REF setup.normalized)" ]]
+[[ $(id REF_REUSED warm.normalized) == "$(id REUSED_REF warm.normalized)" ]]
+grep -Fxq 'MULL_ID_REF_RETIRED:#-1 MULL ID NOT FOUND' warm.normalized
+python3 - <<'PY'
+import json, pathlib
+def records(path):
+    return {key: json.loads(value)["records"]
+            for key, value in (line.split(":", 1) for line in pathlib.Path(path).read_text().splitlines()
+                               if line.startswith(("MULL_TOPO_ROOM:", "MULL_TOPO_REGION:", "MULL_TOPO_LINKED:")))}
+assert records("setup.normalized") == records("warm.normalized")
+assert len(records("warm.normalized")) == 3
+print("MULL identity-aware topology and reverse index survive warm restart: passed")
+PY
 
 # Native dbconvert must preserve UUIDs without treating them as softcode.
 query='SELECT object,attrnum,CAST(value AS TEXT) FROM attributes WHERE attrnum IN (235,236) ORDER BY object,attrnum;'
@@ -142,11 +236,13 @@ echo "MULL sealed identity loss rejected without regeneration: passed"
 high=$(sqlite3 "$db" 'SELECT max(object) FROM attributes WHERE attrnum=235;')
 [[ "$high" -ge 32 && "$high" -lt 64 ]]
 sqlite3 "$db" "DELETE FROM attributes WHERE (object=0 AND attrnum=236) OR (object=$high AND attrnum=235);"
-printf '%s\n' '@mullidentity status' 'think MULL_ID_LEGACY:[mullid(#0)]' '@shutdown' > legacy.in
+printf '%s\n' '@mullidentity status' 'think MULL_ID_LEGACY:[mullid(#0)]' 'think MULL_ID_LEGACY_READ:[mullref(mullid(#1))]' 'think MULL_TOPO_LEGACY:[mulltopology2(0,1)]' '@shutdown' > legacy.in
 run --readonly < legacy.in > legacy.log 2>&1
 tr -d '\r' < legacy.log > legacy.normalized
 grep -Fxq 'MULL identity coverage: unsealed.' legacy.normalized
 grep -Fxq 'MULL_ID_LEGACY:#-1 MULL ID UNASSIGNED' legacy.normalized
+grep -Fxq 'MULL_ID_LEGACY_READ:#-1 MULL IDENTITY NOT SEALED' legacy.normalized
+grep -Fxq 'MULL_TOPO_LEGACY:#-1 MULL IDENTITY NOT SEALED' legacy.normalized
 [[ $(sqlite3 "$db" 'SELECT count(*) FROM attributes WHERE object=0 AND attrnum=235;') == 0 ]]
 echo "MULL native identity legacy missing ID remains unassigned: passed"
 
@@ -172,6 +268,8 @@ cat > second-page.in <<'MUX'
 think MULL_ID_MIGRATED_ROOT:[mullid(#0)]
 think MULL_ID_ROOM:[mullid(v(id_room))]
 @mullidentity seal
+think MULL_ID_REF_MIGRATED:[mullref(mullid(#0))]
+think MULL_TOPO_MIGRATED:[mulltopology2(0,1)]
 @mullidentity migrate=0
 @shutdown
 MUX
@@ -188,6 +286,16 @@ grep -Fxq 'MULL identity coverage already sealed; migration refused.' second-pag
 [[ $(sqlite3 "$db" "SELECT count(*) FROM attributes WHERE attrnum=235 AND object IN (0,$high);") == 2 ]]
 [[ $(sqlite3 "$db" 'SELECT count(*) FROM attributes WHERE object=0 AND attrnum=236;') == 1 ]]
 echo "MULL bounded legacy migration, restart/resume, and explicit seal: passed"
+grep -Fxq 'MULL_ID_REF_MIGRATED:#0' second-page.normalized
+python3 - <<'PY'
+import json, pathlib
+lines = dict(line.split(":", 1) for line in pathlib.Path("second-page.normalized").read_text().splitlines()
+             if line.startswith(("MULL_ID_", "MULL_TOPO_")))
+p = json.loads(lines["MULL_TOPO_MIGRATED"])
+assert p["schema"] == 2 and p["coverage"] == "sealed"
+assert p["records"][0]["id"]["uuid"] == lines["MULL_ID_MIGRATED_ROOT"]
+print("MULL identity-aware queries enabled only after coverage seal: passed")
+PY
 
 # Verify the persisted marker rather than only the in-process command output.
 printf '%s\n' '@mullidentity status' 'think MULL_ID_MIGRATED_ROOT:[mullid(#0)]' '@shutdown' > sealed-warm.in
