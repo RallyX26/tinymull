@@ -11,6 +11,7 @@
 #include <cassert>
 #include <chrono>
 #include <vector>
+#include <algorithm>
 
 static int g_tests_passed = 0;
 static int g_tests_failed = 0;
@@ -123,6 +124,95 @@ TEST(update_fields)
     ASSERT_EQ(loaded.pennies, 1000);
 
     db.Close();
+    PASS();
+}
+
+TEST(zone_compare_and_set)
+{
+    CSQLiteDB db;
+    using CAS = CSQLiteDB::ZoneCAS;
+    ASSERT_TRUE(db.Open(":memory:"));
+    CSQLiteDB::ObjectRecord obj = {};
+    obj.dbref_val = 5;
+    obj.zone = 10;
+    obj.flags1 = 0x10;
+    obj.flags2 = 0x20;
+    obj.flags3 = 0x80000000u;
+    ASSERT_TRUE(db.InsertObject(obj));
+    ASSERT_EQ(db.CompareAndSetZone(5, 10, 20, obj.flags1, obj.flags2, obj.flags3, 0, 0), CAS::Applied);
+    CSQLiteDB::ObjectRecord loaded = {};
+    ASSERT_TRUE(db.LoadObject(5, loaded));
+    ASSERT_EQ(loaded.zone, 20);
+    ASSERT_EQ(db.CompareAndSetZone(5, 10, 30, obj.flags1, obj.flags2, obj.flags3, 0, 0), CAS::Conflict);
+    ASSERT_EQ(db.CompareAndSetZone(99, 20, 30, obj.flags1, obj.flags2, obj.flags3, 0, 0), CAS::Conflict);
+    ASSERT_EQ(db.CompareAndSetZone(5, 20, 30, obj.flags1, obj.flags2, 0, 0, 0), CAS::Conflict);
+    ASSERT_EQ(db.CompareAndSetZone(5, 20, 30, obj.flags1, obj.flags2, obj.flags3, 1, 0), CAS::Conflict);
+    ASSERT_TRUE(db.LoadObject(5, loaded));
+    ASSERT_EQ(loaded.zone, 20);
+    ASSERT_EQ(loaded.flags3, obj.flags3);
+    ASSERT_EQ(loaded.powers1, 0);
+
+    // A caller-owned transaction must neither be committed nor rolled back.
+    ASSERT_TRUE(db.Begin());
+    ASSERT_TRUE(db.UpdatePennies(5, 123));
+    ASSERT_EQ(db.CompareAndSetZone(5, 20, 30, obj.flags1, obj.flags2, obj.flags3, 0, 0), CAS::Error);
+    ASSERT_TRUE(db.Rollback());
+    ASSERT_TRUE(db.LoadObject(5, loaded));
+    ASSERT_EQ(loaded.pennies, obj.pennies);
+    ASSERT_EQ(loaded.zone, 20);
+
+    // No-op verifies the row without introducing a conflict.
+    ASSERT_EQ(db.CompareAndSetZone(5, 20, 20, obj.flags1, obj.flags2, obj.flags3, 0, 0), CAS::Applied);
+    ASSERT_EQ(db.CompareAndSetZone(5, 20, -1, obj.flags1, obj.flags2, obj.flags3, 0, 0), CAS::Applied);
+    ASSERT_TRUE(db.LoadObject(5, loaded));
+    ASSERT_EQ(loaded.zone, -1);
+    db.Close();
+    ASSERT_EQ(db.CompareAndSetZone(5, -1, 10, obj.flags1, obj.flags2, obj.flags3, 0, 0), CAS::Error);
+    PASS();
+}
+
+TEST(zone_compare_and_set_rollback)
+{
+    // A second connection sets up fault injection before the operation,
+    // but never performs online production-world edits.
+    const char *path = "zone_cas_test.db";
+    remove(path);
+    CSQLiteDB db;
+    using CAS = CSQLiteDB::ZoneCAS;
+    ASSERT_TRUE(db.Open(path));
+    CSQLiteDB::ObjectRecord obj = {};
+    obj.dbref_val = 5;
+    obj.zone = 10;
+    ASSERT_TRUE(db.InsertObject(obj));
+
+    sqlite3 *inject = nullptr;
+    ASSERT_EQ(sqlite3_open(path, &inject), SQLITE_OK);
+    ASSERT_EQ(sqlite3_exec(inject,
+        "CREATE TRIGGER cas_fail AFTER UPDATE OF zone ON objects "
+        "WHEN NEW.zone=20 BEGIN SELECT RAISE(FAIL, 'test failure'); END;",
+        nullptr, nullptr, nullptr), SQLITE_OK);
+    ASSERT_EQ(db.CompareAndSetZone(5, 10, 20, 0, 0, 0, 0, 0), CAS::Error);
+    CSQLiteDB::ObjectRecord loaded = {};
+    ASSERT_TRUE(db.LoadObject(5, loaded));
+    ASSERT_EQ(loaded.zone, 10);
+    ASSERT_EQ(sqlite3_exec(inject,
+        "DROP TRIGGER cas_fail; "
+        "CREATE TRIGGER cas_ignore BEFORE UPDATE OF zone ON objects "
+        "WHEN NEW.zone=20 BEGIN SELECT RAISE(IGNORE); END;",
+        nullptr, nullptr, nullptr), SQLITE_OK);
+    ASSERT_EQ(db.CompareAndSetZone(5, 10, 20, 0, 0, 0, 0, 0), CAS::Conflict);
+    ASSERT_TRUE(db.LoadObject(5, loaded));
+    ASSERT_EQ(loaded.zone, 10);
+    ASSERT_EQ(sqlite3_exec(inject, "DROP TRIGGER cas_ignore;",
+        nullptr, nullptr, nullptr), SQLITE_OK);
+    ASSERT_EQ(sqlite3_close(inject), SQLITE_OK);
+    ASSERT_EQ(db.CompareAndSetZone(5, 10, 20, 0, 0, 0, 0, 0), CAS::Applied);
+    db.Close();
+    ASSERT_TRUE(db.Open(path));
+    ASSERT_TRUE(db.LoadObject(5, loaded));
+    ASSERT_EQ(loaded.zone, 20);
+    db.Close();
+    remove(path);
     PASS();
 }
 

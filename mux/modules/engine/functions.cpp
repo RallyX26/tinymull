@@ -4228,6 +4228,24 @@ static FUNCTION(fun_mullroomrevision)
     safe_str(token, buff, bufc);
 }
 
+// Stable diagnostic results for preflight and command; these are not an
+// authenticated external protocol. Only the explicit command invokes commit.
+static const UTF8 *mull_room_zone_result(MullRoomZoneCheck result)
+{
+    switch (result)
+    {
+    case MullRoomZoneCheck::Ready: return T("1");
+    case MullRoomZoneCheck::InvalidRoom: return T("#-1 INVALID MULL ROOM");
+    case MullRoomZoneCheck::Stale: return T("#-1 STALE MULL REVISION");
+    case MullRoomZoneCheck::InvalidDestination: return T("#-1 INVALID MULL REGION");
+    case MullRoomZoneCheck::Unsafe: return T("#-1 MULL ROOM HAS FLAGS OR POWERS TO STRIP");
+    case MullRoomZoneCheck::Forbidden: return T("#-1 MULL REGION ASSIGNMENT FORBIDDEN");
+    case MullRoomZoneCheck::StorageConflict: return T("#-1 MULL STORAGE CONFLICT");
+    case MullRoomZoneCheck::StorageError: return T("#-1 MULL STORAGE ERROR");
+    }
+    return T("#-1 MULL ROOM ZONE ERROR");
+}
+
 static FUNCTION(fun_mullroomzonecheck)
 {
     UNUSED_PARAMETER(fp);
@@ -4260,27 +4278,59 @@ static FUNCTION(fun_mullroomzonecheck)
             return;
         }
     }
-    switch (mull_room_zone_check(executor, room, fargs[1], destination))
+    safe_str(mull_room_zone_result(mull_room_zone_check(executor, room,
+        fargs[1], destination)), buff, bufc);
+}
+
+// Explicit administrative diagnostic for the native typed mutation. No
+// mutating expression function and no arbitrary command string accepted.
+void do_mullroomzone(dbref executor, dbref caller, dbref enactor, int eval,
+                     int key, int nargs, UTF8 *arg1, UTF8 *arg2,
+                     const UTF8 *cargs[], int ncargs)
+{
+    UNUSED_PARAMETER(caller);
+    UNUSED_PARAMETER(enactor);
+    UNUSED_PARAMETER(eval);
+    UNUSED_PARAMETER(key);
+    UNUSED_PARAMETER(nargs);
+    UNUSED_PARAMETER(cargs);
+    UNUSED_PARAMETER(ncargs);
+    if (!Good_obj(executor) || !God(executor))
     {
-    case MullRoomZoneCheck::Ready:
-        safe_str(S_("1"), buff, bufc);
-        break;
-    case MullRoomZoneCheck::InvalidRoom:
-        safe_str(S_("#-1 INVALID MULL ROOM"), buff, bufc);
-        break;
-    case MullRoomZoneCheck::Stale:
-        safe_str(S_("#-1 STALE MULL REVISION"), buff, bufc);
-        break;
-    case MullRoomZoneCheck::InvalidDestination:
-        safe_str(S_("#-1 INVALID MULL REGION"), buff, bufc);
-        break;
-    case MullRoomZoneCheck::Unsafe:
-        safe_str(S_("#-1 MULL ROOM HAS FLAGS OR POWERS TO STRIP"), buff, bufc);
-        break;
-    case MullRoomZoneCheck::Forbidden:
-        safe_str(S_("#-1 MULL REGION ASSIGNMENT FORBIDDEN"), buff, bufc);
-        break;
+        notify(executor, NOPERM_MESSAGE);
+        return;
     }
+    if (mull_identity_coverage() != MullIdentityCoverage::Sealed)
+    {
+        notify(executor, T("#-1 MULL IDENTITY NOT SEALED"));
+        return;
+    }
+    const char *pair = reinterpret_cast<const char *>(arg2);
+    const char *comma = pair ? strchr(pair, ',') : nullptr;
+    if (!arg1 || !*arg1 || !comma || comma == pair || !comma[1] ||
+        strchr(comma + 1, ',') || static_cast<size_t>(comma - pair) >= MULL_ROOM_REVISION_SIZE)
+    {
+        notify(executor, T("Usage: @mullroomzone <room-uuid>=<revision>,<region-uuid|none>"));
+        return;
+    }
+    const dbref room = mull_identity_lookup(arg1,
+        strlen(reinterpret_cast<const char *>(arg1)));
+    const UTF8 *desired = reinterpret_cast<const UTF8 *>(comma + 1);
+    dbref destination = NOTHING;
+    if (strcmp(comma + 1, "none") != 0)
+    {
+        destination = mull_identity_lookup(desired, strlen(comma + 1));
+        if (destination == NOTHING)
+        {
+            notify(executor, T("#-1 INVALID MULL REGION"));
+            return;
+        }
+    }
+    const std::string expected(pair, static_cast<size_t>(comma - pair));
+    const auto result = mull_room_zone_commit(executor, room,
+        reinterpret_cast<const UTF8 *>(expected.c_str()), destination);
+    notify(executor, result == MullRoomZoneCheck::Ready
+        ? T("MULL room membership committed.") : mull_room_zone_result(result));
 }
 
 // Explicit #1 maintenance command. A fixed slot budget bounds allocation

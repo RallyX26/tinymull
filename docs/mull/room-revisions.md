@@ -1,6 +1,6 @@
 # M1.4a — room membership revisions and typed preflight
 
-Status: pending both engine CI lanes. This is a diagnostic predecessor to a durable native mutation, not a write API.
+Status: merged in PR #15 after run #22 passed both engine CI lanes. This is a diagnostic predecessor to a durable native mutation, not a write API.
 
 ## Scope and contract
 
