@@ -47,6 +47,9 @@ make -j"${JOBS:-2}" install
 make test-buildconfig EXPECT_CONFIG="jit=$expected_jit stubslave=no"
 make "$target" EXPECT_CONFIG="jit=$expected_jit stubslave=no"
 
+# Versioned service envelope/capability dispatcher (no external service enabled).
+bash tools/mull/verify-protocol.sh
+
 # Dedicated native SQLite lifecycle check (not just the flatfile smoke corpus).
 bash tools/mull/verify-region-restart.sh
 
