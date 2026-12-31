@@ -14,6 +14,7 @@
 #include "autoconf.h"
 #include "config.h"
 #include "externs.h"
+#include "mull_ipc.h"
 #include "sqlite_backend.h"
 #include "mguests.h"
 #include "engine_api.h"
@@ -3638,6 +3639,11 @@ MUX_RESULT CGameEngine::Startup(void)
     }
 
     init_timer();
+    if (!mull_ipc::startup())
+    {
+        fprintf(stderr, "MULL read socket: unsafe configuration or startup failure.\n");
+        return MUX_E_FAIL;
+    }
     return MUX_S_OK;
 }
 
@@ -3696,6 +3702,7 @@ extern void dbt_compile_cleanup(void);
 
 MUX_RESULT CGameEngine::Shutdown(void)
 {
+    mull_ipc::shutdown();
 #if defined(TINYMUX_JIT)
     dbt_compile_cleanup();
 #endif

@@ -706,7 +706,15 @@ int DCL_CDECL main(int argc, char *argv[])
     // All initialization should be complete, allow the local
     // extensions to configure themselves.
     //
-    pGameEngine->Startup();
+    mr = pGameEngine->Startup();
+    if (MUX_FAILED(mr))
+    {
+        fprintf(stderr, "FATAL: game engine startup failed (%d).\n", mr);
+        pGameEngine->Shutdown();
+        driver_release_interfaces();
+        final_modules();
+        return 2;
+    }
 
     ganl_initialize();
     ganl_main_loop();

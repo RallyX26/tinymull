@@ -34,8 +34,8 @@ Milestones are ordered engineering gates, not promises of specific dates.
 - [x] M1.3b2: [versioned topology identity contract and reverse lookup](topology-identity.md), PR #14 merged after [run #20](https://github.com/RallyX26/tinymull/actions/runs/52822495528) verified both engine configurations.
 - [x] M1.4a: [room membership revisions and typed read-only preflight](room-revisions.md), PR #15 merged after [run #22](https://github.com/RallyX26/tinymull/actions/runs/52825806761) passed both configurations.
 - [x] M1.4b: [native single-room membership compare-and-set](room-mutation.md), PR #16 merged after [run #24](https://github.com/RallyX26/tinymull/actions/runs/52828893963) verified both configurations, storage and error-injection gates.
-- [ ] M1.5a: [versioned service envelope and capability dispatcher](director-protocol.md), pending both CI lanes.
-- [ ] M1.5b: native read adapter and disabled-by-default authenticated local IPC transport; prove denied/allowed real-engine reads, connection isolation and bounds.
+- [x] M1.5a: [versioned service envelope and capability dispatcher](director-protocol.md), PR #18 merged after run #26 passed both configurations.
+- [ ] M1.5b: [read-only native service and client](read-socket.md), pending real-engine CI.
 - [ ] M1.5c: authenticated typed mutation adapter, durable replay/audit semantics, and deterministic fake Director against the real engine.
 
 ## Initial vertical slice
