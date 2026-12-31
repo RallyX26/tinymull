@@ -8,7 +8,11 @@ Core owns the authoritative world and all writes. Director and Control are separ
 
 The protocol implementation in `mux/include/mull_protocol.h` implements the request parser, role gate, typed backend interface and bounded response envelope. It deliberately has no transport, authentication, game database, or live engine adapter. The tests exercise the exact dispatcher using a deterministic **fake backend**, not yet a real-engine fake Director.
 
-## Transport decision (next gate)
+## Transport decision
+
+M1.5b introduces the narrower [read-only socket prototype](read-socket.md): it accepts only the engine Unix UID and does not yet implement the separate-account role mapping described below. That broader policy remains planned.
+
+### Target transport policy
 
 Use a Core-owned Unix-domain stream socket for the first Linux implementation, disabled by default. No public TCP or HTTP administrative port. On Linux, authenticate the accepted connection from kernel-supplied peer credentials (`SO_PEERCRED`), map its UID to an administrator-configured server-side role, and use filesystem permissions on a protected socket directory as an additional barrier. Do not trust a claimed UID, role, dbref or principal in the request. Use separate dedicated service accounts for Core, Director, and Control; root and the operating-system owner of Core are trusted infrastructure. Refuse unsafe socket paths or ownership, unauthorized peers, and configurations that cannot enforce the credential policy. For containers, configure the mounted socket directory and UID mapping explicitly; a shared group or mounted volume alone is not authentication. Other OS transports require a separately reviewed equivalent.
 

@@ -50,6 +50,11 @@ make "$target" EXPECT_CONFIG="jit=$expected_jit stubslave=no"
 # Versioned service envelope/capability dispatcher (no external service enabled).
 bash tools/mull/verify-protocol.sh
 
+# Real engine read-only local socket (Linux only).
+if [[ $(uname -s) == Linux ]]; then
+    python3 tools/mull/verify-ipc.py
+fi
+
 # Dedicated native SQLite lifecycle check (not just the flatfile smoke corpus).
 bash tools/mull/verify-region-restart.sh
 

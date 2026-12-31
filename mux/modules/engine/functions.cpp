@@ -14,8 +14,10 @@
 #include "sqlite_backend.h"
 #include "engine_api.h"
 #include "mux_table.h"
+#include "mull_protocol.h"
 
 
+#include <algorithm>
 #include <string>
 #include <memory>
 #include <unordered_map>
@@ -4544,6 +4546,38 @@ static bool mull_append_topology_record(std::string &page, dbref obj,
     return true;
 }
 
+mull_protocol::ValueResult mull_native_topology(int cursor, int limit, bool with_identity)
+{
+    using namespace mull_protocol;
+    if (with_identity && mull_identity_coverage() != MullIdentityCoverage::Sealed)
+        return {Status::IdentityUnsealed, {}};
+    const int maxSlots = with_identity ? 8 : 32;
+    const int dbTop = mudstate.db_top;
+    if (cursor < 0 || cursor > dbTop || limit < 1 || limit > maxSlots)
+        return {Status::InvalidPage, {}};
+    const int end = cursor + std::min(dbTop - cursor, limit);
+    std::string page = with_identity
+        ? "{\"schema\":2,\"coverage\":\"sealed\",\"cursor\":"
+        : "{\"schema\":1,\"cursor\":";
+    page += std::to_string(cursor);
+    page += ",\"next\":";
+    page += end < dbTop ? std::to_string(end) : "null";
+    page += ",\"db_top\":" + std::to_string(dbTop) + ",\"records\":[";
+    bool first = true;
+    for (dbref obj = cursor; obj < end; ++obj)
+    {
+        if (!Good_obj(obj) || Going(obj) ||
+            (!isRoom(obj) && !isExit(obj) && !(with_identity && mull_is_region(obj))))
+            continue;
+        if (!first) page += ",";
+        first = false;
+        if (!mull_append_topology_record(page, obj, with_identity))
+            return {Status::InternalError, {}};
+    }
+    page += "]}";
+    return {Status::Ok, std::move(page)};
+}
+
 static void mull_topology_page(dbref executor, const UTF8 *cursor_arg,
                                const UTF8 *limit_arg, UTF8 *buff, UTF8 **bufc,
                                bool with_identity)
@@ -4572,41 +4606,13 @@ static void mull_topology_page(dbref executor, const UTF8 *cursor_arg,
         return;
     }
 
-    // Bound scanned slots, not returned records, including sparse slots.
-    const int remainingSlots = dbTop - cursor;
-    const int end = cursor + (remainingSlots < limit ? remainingSlots : limit);
-
-    std::string page = with_identity
-        ? "{\"schema\":2,\"coverage\":\"sealed\",\"cursor\":"
-        : "{\"schema\":1,\"cursor\":";
-    page += std::to_string(cursor);
-    page += ",\"next\":";
-    page += end < dbTop ? std::to_string(end) : "null";
-    page += ",\"db_top\":";
-    page += std::to_string(dbTop);
-    page += ",\"records\":[";
-
-    bool first = true;
-    for (dbref obj = cursor; obj < end; ++obj)
+    const auto result = mull_native_topology(cursor, limit, with_identity);
+    if (result.status != mull_protocol::Status::Ok)
     {
-        if (!Good_obj(obj) || Going(obj) ||
-            (!isRoom(obj) && !isExit(obj) &&
-             !(with_identity && mull_is_region(obj))))
-        {
-            continue;
-        }
-        if (!first)
-        {
-            page += ",";
-        }
-        first = false;
-        if (!mull_append_topology_record(page, obj, with_identity))
-        {
-            safe_str(S_("#-1 INVALID MULL ID"), buff, bufc);
-            return;
-        }
+        safe_str(S_("#-1 INVALID MULL ID"), buff, bufc);
+        return;
     }
-    page += "]}";
+    const std::string &page = result.value;
 
     // Never emit half a JSON page into an already partially used LBUF.
     const size_t avail = LBUF_SIZE - (*bufc - buff) - 1;
