@@ -94,6 +94,18 @@ include compat.conf
             assert plan["status"] == "needs_review" and len(plan["attachments"]) == 2, plan
             assert len(plan["proposed_rooms"]) == 3 and len(plan["proposed_connections"]) == 4
             assert not plan["observation"]["atomic_snapshot"]
+            sketch_path = work / "sketch.json"
+            sketch_path.write_text(director.stdout)
+            manifest_cmd = ["python3", str(root / "director/manifest.py")]
+            generated = subprocess.run(manifest_cmd + ["from-sketch", str(sketch_path), "--theme", "Abandoned station"], capture_output=True, text=True, timeout=10)
+            assert generated.returncode == 0, generated.stderr
+            manifest = json.loads(generated.stdout)
+            assert len(manifest["rooms"]) == 3 and len(manifest["exits"]) == 8
+            assert {a["room_uuid"] for a in plan["attachments"]} == set(manifest["attachments"])
+            manifest_path = work / "manifest.json"
+            manifest_path.write_text(generated.stdout)
+            checked = subprocess.run(manifest_cmd + ["validate", str(manifest_path)], capture_output=True, text=True, timeout=10)
+            assert checked.returncode == 0, checked.stderr
             # The scout is read-only: only the two fixture rooms exist.
             check = request(json.dumps({"v": 1, "id": str(uuid.uuid4()), "op": "topology.page", "cursor": 0, "limit": 8}).encode())
             actual = [r for r in check["data"]["records"] if r["id"]["kind"] == "room" and r["id"]["dbref"] != 0]
@@ -101,7 +113,7 @@ include compat.conf
             proc.stdin.write(b"@shutdown\n"); proc.stdin.flush()
             assert proc.wait(timeout=30) == 0
             assert not path.exists()
-            print("MULL IPC and Director real engine review-only planning: passed")
+            print("MULL IPC, Director and validated expansion manifest: passed")
         finally:
             if proc.poll() is None:
                 proc.kill(); proc.wait()
