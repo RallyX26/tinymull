@@ -70,7 +70,7 @@ include compat.conf
                         result.extend(block)
                         assert len(result) <= 32769
                     return json.loads(result)
-            proc.stdin.write(b"think [create(IpcRoom,10,r)]\n"); proc.stdin.flush()
+            proc.stdin.write(b"think [create(IpcRoom,10,r)]\nthink [create(IpcRoomTwo,10,r)]\n"); proc.stdin.flush()
             time.sleep(1)
             rid = str(uuid.uuid4())
             query = {"v": 1, "id": rid, "op": "topology.page", "cursor": 0, "limit": 8}
@@ -88,10 +88,20 @@ include compat.conf
             client = subprocess.run(["python3", str(root / "tools/mull/mull-read.py"), str(path), "topology"], capture_output=True, text=True, timeout=20)
             assert client.returncode == 0, client.stderr
             assert json.loads(client.stdout)["data"]["schema"] == 2
+            director = subprocess.run(["python3", str(root / "director/scout.py"), str(path), "--max-pages", "4"], capture_output=True, text=True, timeout=30)
+            assert director.returncode == 0, director.stderr
+            plan = json.loads(director.stdout)
+            assert plan["status"] == "needs_review" and len(plan["attachments"]) == 2, plan
+            assert len(plan["proposed_rooms"]) == 3 and len(plan["proposed_connections"]) == 4
+            assert not plan["observation"]["atomic_snapshot"]
+            # The scout is read-only: only the two fixture rooms exist.
+            check = request(json.dumps({"v": 1, "id": str(uuid.uuid4()), "op": "topology.page", "cursor": 0, "limit": 8}).encode())
+            actual = [r for r in check["data"]["records"] if r["id"]["kind"] == "room" and r["id"]["dbref"] != 0]
+            assert len(actual) == 2, actual
             proc.stdin.write(b"@shutdown\n"); proc.stdin.flush()
             assert proc.wait(timeout=30) == 0
             assert not path.exists()
-            print("MULL IPC real engine read, authorization, framing and client: passed")
+            print("MULL IPC and Director real engine review-only planning: passed")
         finally:
             if proc.poll() is None:
                 proc.kill(); proc.wait()

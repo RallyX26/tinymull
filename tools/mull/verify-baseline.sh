@@ -50,6 +50,9 @@ make "$target" EXPECT_CONFIG="jit=$expected_jit stubslave=no"
 # Versioned service envelope/capability dispatcher (no external service enabled).
 bash tools/mull/verify-protocol.sh
 
+# Director graph and bounded pagination tests.
+python3 -m unittest discover -s tests/director -v
+
 # Real engine read-only local socket (Linux only).
 if [[ $(uname -s) == Linux ]]; then
     python3 tools/mull/verify-ipc.py
