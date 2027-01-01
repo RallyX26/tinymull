@@ -39,7 +39,8 @@ Milestones are ordered engineering gates, not promises of specific dates.
 - [x] M2 prototype: [read-only deterministic Director scout](director-scout.md), PR #20 merged after CI run #30 passed both lanes.
 - [x] [Structured expansion manifest](expansion-manifest.md), PR #21 merged after CI run #32 passed both lanes.
 - [x] Storage-only staged batch primitive, PR #22 merged after CI run #34 passed both configurations.
-- [ ] [Opt-in live batch diagnostic](live-batch-diagnostic.md): fixed-content two-attachment bridge, pending CI.
+- [x] [Opt-in live batch diagnostic](live-batch-diagnostic.md): PR #23 merged after CI run #36 passed both configurations.
+- [ ] [Opt-in Director bridge](director-bridge.md): deterministic client creates the fixed bridge through local IPC; pending CI.
 - [ ] Materialize validated Director manifests with full native policy, topology revisions, and authenticated submission.
 - [ ] Authenticated typed mutation adapter and deterministic Director materialization; replay/audit as needed for reliable retries.
 

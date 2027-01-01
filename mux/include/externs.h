@@ -892,7 +892,7 @@ bool mull_region_flag_change_allowed(dbref target, dbref executor, bool reset);
 bool mull_region_rezone_allowed(dbref subject, dbref zone, dbref executor);
 dbref mull_region_world_error();
 // Restricted opt-in native batch-creation diagnostic.
-bool mull_build_test_bridge(dbref executor, dbref first, dbref second, dbref &room);
+bool mull_build_test_bridge(dbref first, dbref second, dbref &room);
 // Opaque, process-scoped revision for a room's direct REGION membership.
 constexpr size_t MULL_ROOM_REVISION_SIZE = 132;
 enum class MullRoomZoneCheck

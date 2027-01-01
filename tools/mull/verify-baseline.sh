@@ -56,6 +56,7 @@ python3 -m unittest discover -s tests/director -v
 # Real engine read-only local socket (Linux only).
 if [[ $(uname -s) == Linux ]]; then
     python3 tools/mull/verify-ipc.py
+    python3 tools/mull/verify-director-bridge.py
 fi
 
 # Dedicated native SQLite lifecycle check (not just the flatfile smoke corpus).

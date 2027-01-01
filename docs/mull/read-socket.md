@@ -1,6 +1,6 @@
 # Read-only local socket prototype
 
-This optional Linux prototype exposes `topology.page` and `room.revision` to the same Unix user running TinyMULL. It has no network listener, no mutation capability and no LLM dependency. It invokes the native engine's read functions on the serialized scheduler thread; it does not log in as a Wizard or evaluate a command. The existing Wizard topology function uses the same serializer and retains its permission check.
+This optional Linux prototype exposes `topology.page` and `room.revision` to the same Unix user running TinyMULL. It has no network listener or LLM dependency. It is read-only by default; a separate explicitly enabled [development-only bridge operation](director-bridge.md) is available. It invokes the native engine's read functions on the serialized scheduler thread; it does not log in as a Wizard or evaluate a command. The existing Wizard topology function uses the same serializer and retains its permission check.
 
 ## Starting
 

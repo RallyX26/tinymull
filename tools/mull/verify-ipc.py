@@ -46,6 +46,8 @@ include compat.conf
         assert occupied.read_text() == "do not remove"
     path = work / "read.sock"
     env = os.environ.copy()
+    env.pop("MULL_ENABLE_DIRECTOR_WRITES", None)
+    env.pop("MULL_ENABLE_BATCH_PROTOTYPE", None)
     env.update(MULL_READ_SOCKET=str(path), LD_LIBRARY_PATH=str(bin_dir))
     with (work / "engine.log").open("w+") as log:
         proc = subprocess.Popen([str(bin_dir / "muxscript"), "-g", ".", "-c", "ids.conf"],
@@ -84,6 +86,12 @@ include compat.conf
             assert revision["status"] == "ok" and revision["data"], revision
             query.update(op="room.region.set", revision="token", region=None)
             assert request(json.dumps(query).encode())["status"] == "forbidden"
+            room_ids = [r["id"]["uuid"] for r in response["data"]["records"]
+                        if r["id"]["kind"] == "room" and r["id"]["dbref"] != 0]
+            assert len(room_ids) == 2
+            bridge = {"v": 1, "id": str(uuid.uuid4()), "op": "prototype.bridge.create",
+                      "first": room_ids[0], "second": room_ids[1]}
+            assert request(json.dumps(bridge).encode())["status"] == "forbidden"
             assert request(b'{"v":1,"v":1}')["status"] == "invalid_request"
             client = subprocess.run(["python3", str(root / "tools/mull/mull-read.py"), str(path), "topology"], capture_output=True, text=True, timeout=20)
             assert client.returncode == 0, client.stderr

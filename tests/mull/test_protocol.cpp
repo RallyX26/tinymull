@@ -64,6 +64,14 @@ struct FakeBackend : Backend
         ++check_calls;
         return validate(p);
     }
+    ValueResult bridge_create(const std::string &first, const std::string &second) override
+    {
+        ++set_calls;
+        if (first != room_id || second != region_id) return {Status::InvalidRoom, {}};
+        if (override_status != Status::Ok) return {override_status, {}};
+        ++writes;
+        return {Status::Ok, "40000000-0000-4000-8000-000000000004"};
+    }
     Status region_set(const Proposal &p) override
     {
         ++set_calls;
@@ -86,6 +94,9 @@ std::string expect(Status status, std::string_view data = "null", bool correlate
 
 void strict_codec()
 {
+    const auto bridge = head + "\"op\":\"prototype.bridge.create\",\"first\":\"" + room_id + "\",\"second\":\"" + region_id + "\"}";
+    REQUIRE(parse(bridge).status == Status::Ok && parse(bridge).request.op == Operation::BridgeCreate);
+    REQUIRE(parse(head + "\"op\":\"prototype.bridge.create\",\"first\":\"" + room_id + "\",\"second\":\"" + room_id + "\"}").status == Status::InvalidRequest);
     const auto page = parse(topology);
     REQUIRE(page.status == Status::Ok && page.request.id == request_id);
     REQUIRE(page.request.op == Operation::TopologyPage && page.request.cursor == 0 && page.request.limit == 8);
@@ -160,6 +171,8 @@ void permissions_and_results()
     REQUIRE(dispatch(Role::None, "malformed", backend) == expect(Status::Forbidden, "null", false));
     REQUIRE(dispatch(Role::Reader, move, backend) == expect(Status::Forbidden));
     REQUIRE(dispatch(Role::Reader, check, backend) == expect(Status::Forbidden));
+    const auto bridge = head + "\"op\":\"prototype.bridge.create\",\"first\":\"" + room_id + "\",\"second\":\"" + region_id + "\"}";
+    REQUIRE(dispatch(Role::Reader, bridge, backend) == expect(Status::Forbidden));
     REQUIRE(backend.calls() == 0 && backend.writes == 0);
     REQUIRE(dispatch(Role::Reader, topology, backend) == expect(Status::Ok, backend.topology_json));
     REQUIRE(dispatch(Role::Reader, revision, backend) == expect(Status::Ok, quoted(backend.stamp)));
@@ -181,6 +194,9 @@ void permissions_and_results()
     REQUIRE(backend.writes == 2 && !backend.region);
     REQUIRE(dispatch(Role::RoomEditor, "{\"v\":2,\"id\":\"" + request_id + "\",\"op\":\"future\"}", backend) ==
         expect(Status::UnsupportedVersion));
+    const int prior_writes = backend.writes;
+    REQUIRE(dispatch(Role::RoomEditor, bridge, backend) == expect(Status::Ok, "{\"room_uuid\":\"40000000-0000-4000-8000-000000000004\"}"));
+    REQUIRE(backend.writes == prior_writes + 1);
     backend.override_status = Status::IdentityUnsealed;
     REQUIRE(dispatch(Role::Reader, topology, backend) == expect(Status::IdentityUnsealed));
     REQUIRE(dispatch(Role::Reader, revision, backend) == expect(Status::IdentityUnsealed));
