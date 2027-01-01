@@ -17,6 +17,8 @@
 #include <cstdio>
 #include <ctime>
 #include <string>
+#include <set>
+#include <limits>
 
 // ---------------------------------------------------------------------------
 // Construction / Destruction
@@ -1266,6 +1268,129 @@ bool CSQLiteDB::InsertObject(const ObjectRecord &obj)
     fprintf(stderr, "CSQLiteDB::InsertObject(#%d): %s\n",
         obj.dbref_val, sqlite3_errmsg(m_db));
     return false;
+}
+
+// Atomic persistent staging primitive, not a live-engine materializer.
+// The caller must separately validate all game rules and publish db[], caches,
+// UUID index, routing and callbacks after commit; no existing caller uses this.
+CSQLiteDB::BatchResult CSQLiteDB::CommitStagedBatch(int expected_top,
+    const std::vector<BatchObject> &objects,
+    const std::vector<BatchAttachment> &attachments)
+{
+    using Result = BatchResult;
+    constexpr size_t kMaxObjects = 256, kMaxAttrs = 4096, kMaxAttachments = 32;
+    if (!m_db || !sqlite3_get_autocommit(m_db) || expected_top < 0 ||
+        objects.empty() || objects.size() > kMaxObjects || attachments.empty() ||
+        attachments.size() > kMaxAttachments ||
+        objects.size() > static_cast<size_t>(std::numeric_limits<int>::max() - expected_top))
+        return Result::Error;
+    for (sqlite3_stmt *active = sqlite3_next_stmt(m_db, nullptr); active;
+         active = sqlite3_next_stmt(m_db, active))
+        if (sqlite3_stmt_busy(active)) return Result::Error;
+    size_t nattrs = 0;
+    std::set<dbref> seen_rooms;
+    for (size_t i = 0; i < objects.size(); ++i)
+    {
+        if (objects[i].record.dbref_val != expected_top + static_cast<int>(i) ||
+            objects[i].attributes.size() > kMaxAttrs - nattrs)
+            return Result::Error;
+        nattrs += objects[i].attributes.size();
+        std::set<int> nums;
+        for (const auto &a : objects[i].attributes)
+            if (a.number <= 0 || a.value.empty() || a.value.size() > LBUF_SIZE ||
+                !nums.insert(a.number).second) return Result::Error;
+    }
+    const int new_top = expected_top + static_cast<int>(objects.size());
+    for (const auto &a : attachments)
+    {
+        if (a.room <= 0 || a.room >= expected_top || !seen_rooms.insert(a.room).second ||
+            a.identity_attribute <= 0 || a.expected_identity.empty() ||
+            a.expected_identity.size() > LBUF_SIZE ||
+            a.new_exits < expected_top || a.new_exits >= new_top)
+            return Result::Error;
+    }
+    if (sqlite3_exec(m_db, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) != SQLITE_OK)
+        return Result::Error;
+    const Stats prior_stats = m_stats;
+    auto reject = [&](Result status) {
+        if (!sqlite3_get_autocommit(m_db))
+        {
+            Rollback();
+            if (!sqlite3_get_autocommit(m_db))
+            {
+                fprintf(stderr, "MULL staged batch: rollback failed; stopping engine.\n");
+                std::abort();
+            }
+        }
+        m_stats = prior_stats;
+        return status;
+    };
+    int persisted_top = 0;
+    const auto meta = GetMetaEx("db_top", &persisted_top);
+    if (meta == MetaGetResult::Error) return reject(Result::Error);
+    if (meta != MetaGetResult::Found || persisted_top != expected_top)
+        return reject(Result::Conflict);
+    // Refuse even orphan attributes, because InsertObject and PutAttribute
+    // are upserts and must not silently adopt a previous object's data.
+    sqlite3_stmt *occupied = nullptr;
+    if (sqlite3_prepare_v2(m_db, "SELECT 1 FROM objects WHERE dbref=?1 UNION ALL "
+            "SELECT 1 FROM attributes WHERE object=?1 LIMIT 1", -1, &occupied, nullptr) != SQLITE_OK)
+    {
+        sqlite3_finalize(occupied);
+        return reject(Result::Error);
+    }
+    for (const auto &o : objects)
+    {
+        sqlite3_bind_int(occupied, 1, o.record.dbref_val);
+        const int rc = sqlite3_step(occupied);
+        sqlite3_reset(occupied);
+        if (rc != SQLITE_DONE)
+        {
+            sqlite3_finalize(occupied);
+            return reject(rc == SQLITE_ROW ? Result::Conflict : Result::Error);
+        }
+    }
+    sqlite3_finalize(occupied);
+    for (const auto &a : attachments)
+    {
+        ObjectRecord current{};
+        UTF8 value[LBUF_SIZE]; size_t length = 0;
+        if (!LoadObject(a.room, current) || current.exits != a.expected_exits ||
+            !GetAttribute(a.room, a.identity_attribute, value, sizeof value, &length, nullptr, nullptr) ||
+            length != a.expected_identity.size() ||
+            memcmp(value, a.expected_identity.data(), length) != 0)
+            return reject(Result::Conflict);
+    }
+    for (const auto &o : objects)
+    {
+        if (!InsertObject(o.record)) return reject(Result::Error);
+        for (const auto &a : o.attributes)
+            if (!PutAttribute(o.record.dbref_val, a.number, a.value.data(), a.value.size(), a.owner, a.flags))
+                return reject(Result::Error);
+    }
+    sqlite3_stmt *update = nullptr;
+    if (sqlite3_prepare_v2(m_db, "UPDATE objects SET exits=?1 WHERE dbref=?2 AND exits=?3", -1, &update, nullptr) != SQLITE_OK)
+    {
+        sqlite3_finalize(update);
+        return reject(Result::Error);
+    }
+    for (const auto &a : attachments)
+    {
+        sqlite3_bind_int(update, 1, a.new_exits);
+        sqlite3_bind_int(update, 2, a.room);
+        sqlite3_bind_int(update, 3, a.expected_exits);
+        const int rc = sqlite3_step(update);
+        const int changed = rc == SQLITE_DONE ? sqlite3_changes(m_db) : 0;
+        sqlite3_reset(update);
+        if (rc != SQLITE_DONE || changed != 1)
+        {
+            sqlite3_finalize(update);
+            return reject(rc == SQLITE_DONE ? Result::Conflict : Result::Error);
+        }
+    }
+    sqlite3_finalize(update);
+    if (!PutMeta("db_top", new_top) || !Commit()) return reject(Result::Error);
+    return Result::Applied;
 }
 
 bool CSQLiteDB::DeleteObject(dbref obj)
