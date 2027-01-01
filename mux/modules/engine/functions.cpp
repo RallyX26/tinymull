@@ -18,6 +18,7 @@
 
 
 #include <algorithm>
+#include <cstdlib>
 #include <string>
 #include <memory>
 #include <unordered_map>
@@ -4333,6 +4334,29 @@ void do_mullroomzone(dbref executor, dbref caller, dbref enactor, int eval,
         reinterpret_cast<const UTF8 *>(expected.c_str()), destination);
     notify(executor, result == MullRoomZoneCheck::Ready
         ? T("MULL room membership committed.") : mull_room_zone_result(result));
+}
+
+// Opt-in diagnostic with fixed content; never consumes a manifest or softcode.
+void do_mullbridge(dbref executor, dbref caller, dbref enactor, int eval,
+                   int key, int nargs, UTF8 *arg1, UTF8 *arg2,
+                   const UTF8 *cargs[], int ncargs)
+{
+    UNUSED_PARAMETER(caller); UNUSED_PARAMETER(enactor); UNUSED_PARAMETER(eval);
+    UNUSED_PARAMETER(key); UNUSED_PARAMETER(nargs); UNUSED_PARAMETER(cargs);
+    UNUSED_PARAMETER(ncargs);
+    const char *enabled = std::getenv("MULL_ENABLE_BATCH_PROTOTYPE");
+    if (!Good_obj(executor) || !God(executor) || !enabled || strcmp(enabled, "1") != 0)
+    {
+        notify(executor, NOPERM_MESSAGE); return;
+    }
+    const dbref first = mull_identity_lookup(arg1, strlen(reinterpret_cast<const char *>(arg1)));
+    const dbref second = mull_identity_lookup(arg2, strlen(reinterpret_cast<const char *>(arg2)));
+    dbref room = NOTHING;
+    if (!mull_build_test_bridge(executor, first, second, room))
+    {
+        notify(executor, T("MULL bridge refused or storage failed.")); return;
+    }
+    notify(executor, tprintf(T("MULL bridge created room #%d."), room));
 }
 
 // Explicit #1 maintenance command. A fixed slot budget bounds allocation

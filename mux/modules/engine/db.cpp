@@ -25,6 +25,9 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
+#include <limits>
+#include <unordered_set>
 #include <filesystem>
 #include <unordered_map>
 #include <string>
@@ -4106,6 +4109,132 @@ MullRoomZoneCheck mull_room_zone_commit(dbref executor, dbref room,
         }
     }
     return MullRoomZoneCheck::Ready;
+}
+
+// Opt-in, fixed-content diagnostic for a live, two-attachment batch. It is
+// intentionally not a manifest interpreter or an external Director endpoint.
+// Only fresh, exitless non-Limbo rooms are accepted as attachments.
+bool mull_build_test_bridge(dbref executor, dbref first, dbref second, dbref &created)
+{
+    created = NOTHING;
+    if (!Good_obj(executor) || !God(executor) || !g_pSQLiteBackend ||
+        mudstate.bSQLiteLoading || mull_identity_coverage() != MullIdentityCoverage::Sealed ||
+        first <= 0 || second <= 0 || first == second ||
+        !Good_obj(first) || !Good_obj(second) || Going(first) || Going(second) ||
+        !isRoom(first) || !isRoom(second) || NoModify(first) || NoModify(second) ||
+        Exits(first) != NOTHING || Exits(second) != NOTHING ||
+        mudstate.db_top > std::numeric_limits<int>::max() - 5)
+        return false;
+#if defined(HAVE_WORKING_FORK)
+    if (mudstate.write_protect) return false;
+#endif
+    if (!cache_flush_writes()) return false;
+
+    using DB = CSQLiteDB;
+    const int start = mudstate.db_top;
+    const dbref new_room = start;
+    const dbref a_to_room = start + 1, room_to_a = start + 2;
+    const dbref room_to_b = start + 3, b_to_room = start + 4;
+    std::vector<DB::BatchObject> staged(5);
+    const char *names[] = {"Unfinished Crossing", "crossing", "first return", "second return", "crossing"};
+    std::unordered_set<std::string> generated;
+    CLinearTimeAbsolute now; now.GetLocal();
+    const std::string timestamp(reinterpret_cast<const char *>(now.ReturnDateString(7)));
+    auto attribute = [](int number, const std::string &value) {
+        std::vector<UTF8> bytes(value.begin(), value.end());
+        bytes.push_back(0);
+        return DB::BatchAttribute{number, std::move(bytes), GOD, 0};
+    };
+    for (size_t i = 0; i < staged.size(); ++i)
+    {
+        auto &record = staged[i].record;
+        record.dbref_val = start + static_cast<int>(i);
+        record.location = NOTHING; record.contents = NOTHING; record.exits = NOTHING;
+        record.next = NOTHING; record.link = NOTHING; record.owner = GOD;
+        record.parent = NOTHING; record.zone = NOTHING; record.pennies = 0;
+        const FLAGSET &defaults = i == 0 ? mudconf.room_flags : mudconf.exit_flags;
+        record.flags1 = (defaults.word[FLAG_WORD1] & ~TYPE_MASK) | (i == 0 ? TYPE_ROOM : TYPE_EXIT);
+        record.flags2 = defaults.word[FLAG_WORD2];
+        record.flags3 = defaults.word[FLAG_WORD3] & ~MULL_REGION;
+        record.powers1 = 0; record.powers2 = 0;
+        const dbref parent = i == 0 ? mudconf.room_parent : mudconf.exit_parent;
+        if (Good_obj(parent)) record.parent = parent;
+        UTF8 value[37]; std::string identity;
+        for (int attempt = 0; attempt < 8; ++attempt)
+        {
+            mull_identity_generate(value);
+            identity.assign(reinterpret_cast<const char *>(value));
+            if (!s_mull_identities.count(identity) && generated.insert(identity).second) break;
+            identity.clear();
+        }
+        if (identity.empty()) return false;
+        staged[i].attributes.push_back(attribute(A_NAME, names[i]));
+        staged[i].attributes.push_back(attribute(A_MULL_IDENTITY, identity));
+        staged[i].attributes.push_back(attribute(A_CREATED, timestamp));
+        staged[i].attributes.push_back(attribute(A_MODIFIED, timestamp));
+        if (i == 0)
+            staged[i].attributes.push_back(attribute(A_DESC, "An unfinished crossing connects two familiar places."));
+    }
+    staged[0].record.exits = room_to_b;
+    staged[1].record.exits = first;    staged[1].record.location = new_room;
+    staged[2].record.exits = new_room; staged[2].record.location = first;
+    staged[3].record.exits = new_room; staged[3].record.location = second;
+    staged[3].record.next = room_to_a;
+    staged[4].record.exits = second;   staged[4].record.location = new_room;
+
+    std::vector<DB::BatchAttachment> anchors;
+    for (const auto item : {std::pair<dbref, dbref>{first, a_to_room}, {second, b_to_room}})
+    {
+        size_t len = 0;
+        const UTF8 *id = atr_get_raw_LEN(item.first, A_MULL_IDENTITY, &len);
+        if (!mull_identity_valid(id, len)) return false;
+        std::string copy(reinterpret_cast<const char *>(id), len);
+        if (mull_identity_lookup(reinterpret_cast<const UTF8 *>(copy.data()), copy.size()) != item.first)
+            return false;
+        std::vector<UTF8> bytes(copy.begin(), copy.end()); bytes.push_back(0);
+        anchors.push_back({item.first, NOTHING, item.second, A_MULL_IDENTITY, std::move(bytes)});
+    }
+    if (g_pSQLiteBackend->GetDB().CommitStagedBatch(start, staged, anchors) != DB::BatchResult::Applied)
+        return false;
+
+    // A committed database is authoritative. If publication fails, stop the
+    // process instead of operating with split in-memory and persisted states;
+    // normal startup will reload the committed batch. No clients run here.
+    try
+    {
+        mudstate.bSQLiteLoading = true;
+        db_grow(start + static_cast<int>(staged.size()));
+        for (const auto &obj : staged)
+        {
+            const auto &r = obj.record; const dbref i = r.dbref_val;
+            db[i].location = r.location; db[i].contents = r.contents; db[i].exits = r.exits;
+            db[i].next = r.next; db[i].link = r.link; db[i].owner = r.owner;
+            db[i].parent = r.parent; db[i].zone = r.zone;
+            db[i].fs.word[FLAG_WORD1] = r.flags1; db[i].fs.word[FLAG_WORD2] = r.flags2;
+            db[i].fs.word[FLAG_WORD3] = r.flags3;
+            db[i].powers = r.powers1; db[i].powers2 = r.powers2;
+            cache_invalidate_attrnum_list(i);
+        }
+        db[first].exits = a_to_room; db[second].exits = b_to_room;
+        mudstate.bSQLiteLoading = false;
+        name_index_invalidate_all(); route_invalidate();
+        if (mull_identity_world_error() != NOTHING) std::abort();
+        created = new_room;
+    }
+    catch (...)
+    {
+        fprintf(stderr, "MULL bridge: committed batch could not be published; stopping.\n");
+        std::abort();
+    }
+    // These are the native object-create callbacks, invoked only once every
+    // staged object and both attachment lists are visible in memory.
+    for (const auto &obj : staged)
+    {
+        local_data_create(obj.record.dbref_val);
+        for (ServerEventsSinkNode *p = g_pServerEventsSinkListHead; p; p = p->pNext)
+            p->pSink->data_create(obj.record.dbref_val);
+    }
+    return true;
 }
 
 // Check loaded native databases before the usual reference-repair pass can
