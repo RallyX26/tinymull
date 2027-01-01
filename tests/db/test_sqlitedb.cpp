@@ -216,6 +216,92 @@ TEST(zone_compare_and_set_rollback)
     PASS();
 }
 
+// Staged append is deliberately tested at the storage layer only. It does
+// not publish these records into a running engine.
+TEST(staged_batch_atomicity)
+{
+    const char *path = "mull_batch_test.db";
+    remove(path);
+    CSQLiteDB db;
+    using Result = CSQLiteDB::BatchResult;
+    ASSERT_TRUE(db.Open(path));
+    CSQLiteDB::ObjectRecord a{}; a.dbref_val = 1; a.exits = -1;
+    CSQLiteDB::ObjectRecord b{}; b.dbref_val = 2; b.exits = -1;
+    ASSERT_TRUE(db.InsertObject(a)); ASSERT_TRUE(db.InsertObject(b));
+    const UTF8 id1[] = "10000000-0000-4000-8000-000000000001";
+    const UTF8 id2[] = "20000000-0000-4000-8000-000000000002";
+    ASSERT_TRUE(db.PutAttribute(1, 235, id1, sizeof id1, 1, 0));
+    ASSERT_TRUE(db.PutAttribute(2, 235, id2, sizeof id2, 1, 0));
+    ASSERT_TRUE(db.PutMeta("db_top", 3));
+    CSQLiteDB::BatchObject first{}; first.record.dbref_val = 3; first.record.exits = -1;
+    first.attributes.push_back({1, {'r','o','o','m','\0'}, 1, 0});
+    CSQLiteDB::BatchObject second{}; second.record.dbref_val = 4; second.record.exits = -1;
+    second.attributes.push_back({1, {'e','x','i','t','\0'}, 1, 0});
+    std::vector<CSQLiteDB::BatchObject> staged{first, second};
+    std::vector<CSQLiteDB::BatchAttachment> anchors{
+        {1, -1, 3, 235, std::vector<UTF8>(id1, id1 + sizeof id1)},
+        {2, -1, 4, 235, std::vector<UTF8>(id2, id2 + sizeof id2)}};
+    CSQLiteDB::ObjectRecord got{}; int top = 0;
+    ASSERT_EQ(db.CommitStagedBatch(4, staged, anchors), Result::Error); // non-contiguous staged IDs
+    auto wrong = anchors; wrong[0].expected_identity[0] = 'f';
+    ASSERT_EQ(db.CommitStagedBatch(3, staged, wrong), Result::Conflict);
+    wrong = anchors; wrong[1].expected_exits = 10;
+    ASSERT_EQ(db.CommitStagedBatch(3, staged, wrong), Result::Conflict);
+    ASSERT_TRUE(db.Begin());
+    ASSERT_TRUE(db.UpdatePennies(1, 77));
+    ASSERT_EQ(db.CommitStagedBatch(3, staged, anchors), Result::Error);
+    ASSERT_TRUE(db.Rollback());
+    ASSERT_TRUE(db.LoadObject(1, got)); ASSERT_EQ(got.pennies, 0);
+    ASSERT_TRUE(!db.LoadObject(3, got));
+
+    // Failure after the second attachment begins to update must roll back
+    // newly inserted objects, attributes and the first attachment change.
+    sqlite3 *inject = nullptr;
+    ASSERT_EQ(sqlite3_open(path, &inject), SQLITE_OK);
+    ASSERT_EQ(sqlite3_exec(inject, "CREATE TRIGGER batch_fail AFTER UPDATE OF exits ON objects "
+        "WHEN NEW.dbref=2 BEGIN SELECT RAISE(FAIL, 'injected'); END;", nullptr, nullptr, nullptr), SQLITE_OK);
+    ASSERT_EQ(db.CommitStagedBatch(3, staged, anchors), Result::Error);
+    ASSERT_TRUE(!db.LoadObject(3, got)); ASSERT_TRUE(!db.LoadObject(4, got));
+    ASSERT_TRUE(db.LoadObject(1, got)); ASSERT_EQ(got.exits, -1);
+    ASSERT_TRUE(db.LoadObject(2, got)); ASSERT_EQ(got.exits, -1);
+    ASSERT_TRUE(db.GetMeta("db_top", &top)); ASSERT_EQ(top, 3);
+    UTF8 buf[64]; size_t length = 0;
+    ASSERT_TRUE(!db.GetAttribute(3, 1, buf, sizeof buf, &length, nullptr, nullptr));
+    db.Close();
+    ASSERT_TRUE(db.Open(path));
+    ASSERT_TRUE(!db.LoadObject(3, got));
+    ASSERT_TRUE(db.LoadObject(1, got)); ASSERT_EQ(got.exits, -1);
+    ASSERT_TRUE(db.GetMeta("db_top", &top)); ASSERT_EQ(top, 3);
+    ASSERT_EQ(sqlite3_exec(inject, "DROP TRIGGER batch_fail;", nullptr, nullptr, nullptr), SQLITE_OK);
+
+    // Existing object rows outside db_top must not be replaced by upsert.
+    CSQLiteDB::ObjectRecord occupied{}; occupied.dbref_val = 4; occupied.pennies = 123;
+    ASSERT_TRUE(db.InsertObject(occupied));
+    ASSERT_EQ(db.CommitStagedBatch(3, staged, anchors), Result::Conflict);
+    ASSERT_TRUE(db.LoadObject(4, got)); ASSERT_EQ(got.pennies, 123);
+    ASSERT_TRUE(db.DeleteObject(4));
+
+    // Orphan attributes must not be silently overwritten by the upsert.
+    const UTF8 orphan[] = "keep";
+    ASSERT_TRUE(db.PutAttribute(4, 8, orphan, sizeof orphan, 1, 0));
+    ASSERT_EQ(db.CommitStagedBatch(3, staged, anchors), Result::Conflict);
+    ASSERT_TRUE(db.DelAttribute(4, 8));
+    ASSERT_EQ(db.CommitStagedBatch(3, staged, anchors), Result::Applied);
+    ASSERT_EQ(db.CommitStagedBatch(3, staged, anchors), Result::Conflict);
+    ASSERT_EQ(sqlite3_close(inject), SQLITE_OK);
+    db.Close();
+    ASSERT_TRUE(db.Open(path));
+    ASSERT_TRUE(db.GetMeta("db_top", &top)); ASSERT_EQ(top, 5);
+    ASSERT_TRUE(db.LoadObject(1, got)); ASSERT_EQ(got.exits, 3);
+    ASSERT_TRUE(db.LoadObject(2, got)); ASSERT_EQ(got.exits, 4);
+    ASSERT_TRUE(db.LoadObject(3, got)); ASSERT_TRUE(db.LoadObject(4, got));
+    ASSERT_TRUE(db.GetAttribute(3, 1, buf, sizeof buf, &length, nullptr, nullptr));
+    ASSERT_TRUE(length == 5 && memcmp(buf, "room", 5) == 0);
+    db.Close();
+    remove(path); remove("mull_batch_test.db-wal"); remove("mull_batch_test.db-shm");
+    PASS();
+}
+
 TEST(delete_object)
 {
     CSQLiteDB db;

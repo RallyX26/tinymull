@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <vector>
 
 // When building the standalone test harness, define TINYMUX_TYPES_DEFINED
 // via compiler flags and provide these types. When building inside TinyMUX,
@@ -70,6 +71,32 @@ public:
     };
 
     bool InsertObject(const ObjectRecord &obj);
+    // Storage-only staged append. This API does not update engine memory,
+    // validate gameplay semantics, or authorize/expose external mutations.
+    struct BatchAttribute
+    {
+        int number;
+        std::vector<UTF8> value;
+        dbref owner;
+        int flags;
+    };
+    struct BatchObject
+    {
+        ObjectRecord record;
+        std::vector<BatchAttribute> attributes;
+    };
+    struct BatchAttachment
+    {
+        dbref room;
+        dbref expected_exits;
+        dbref new_exits;
+        int identity_attribute;
+        std::vector<UTF8> expected_identity;
+    };
+    enum class BatchResult { Applied, Conflict, Error };
+    BatchResult CommitStagedBatch(int expected_top,
+        const std::vector<BatchObject> &objects,
+        const std::vector<BatchAttachment> &attachments);
     bool DeleteObject(dbref obj);
     bool ClearObjectTable();
     bool LoadObject(dbref obj, ObjectRecord &rec);

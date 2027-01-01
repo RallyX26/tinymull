@@ -37,7 +37,8 @@ Milestones are ordered engineering gates, not promises of specific dates.
 - [x] M1.5a: [versioned service envelope and capability dispatcher](director-protocol.md), PR #18 merged after run #26 passed both configurations.
 - [x] M1.5b: [read-only native service and client](read-socket.md), PR #19 merged after run #28 passed both configurations.
 - [x] M2 prototype: [read-only deterministic Director scout](director-scout.md), PR #20 merged after CI run #30 passed both lanes.
-- [ ] [Structured expansion manifest](expansion-manifest.md), pending CI.
+- [x] [Structured expansion manifest](expansion-manifest.md), PR #21 merged after CI run #32 passed both lanes.
+- [ ] Storage-only staged batch primitive with conflict and rollback testing; pending CI and live engine integration.
 - [ ] Authenticated typed mutation adapter and deterministic Director materialization; replay/audit as needed for reliable retries.
 
 ## Initial vertical slice
