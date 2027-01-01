@@ -25,7 +25,7 @@ constexpr int max_topology_slots = 8;
 // Set exclusively by the trusted server-side authentication adapter.
 // A wire request cannot choose its own role.
 enum class Role { None, Reader, RoomEditor };
-enum class Operation { TopologyPage, RoomRevision, RegionCheck, RegionSet };
+enum class Operation { TopologyPage, RoomRevision, RegionCheck, RegionSet, BridgeCreate };
 enum class Status
 {
     Ok, InvalidRequest, UnsupportedVersion, Forbidden, IdentityUnsealed,
@@ -106,6 +106,7 @@ struct Request
     int cursor = 0;
     int limit = 0;
     Proposal proposal;
+    std::string first, second;
 };
 
 struct ParseResult
@@ -120,9 +121,9 @@ namespace detail
 // All accepted v1 inputs are ASCII identifiers, decimal integers or null.
 // Reject escapes, arrays, nested objects, duplicate/unknown fields and
 // control bytes rather than interpreting an ambiguous representation.
-enum Field { Version, Id, Op, Cursor, Limit, Room, Revision, Region, FieldCount };
+enum Field { Version, Id, Op, Cursor, Limit, Room, Revision, Region, First, Second, FieldCount };
 constexpr std::array<std::string_view, FieldCount> keys = {
-    "v", "id", "op", "cursor", "limit", "room", "revision", "region"
+    "v", "id", "op", "cursor", "limit", "room", "revision", "region", "first", "second"
 };
 enum class Kind { Missing, String, Number, Null };
 struct Value
@@ -294,6 +295,17 @@ inline ParseResult parse(std::string_view input)
         if (fields[Region].kind == Kind::String)
             request.proposal.region = std::string(fields[Region].text);
     }
+    else if (op == "prototype.bridge.create")
+    {
+        if (mask != (common | bit(First) | bit(Second)) ||
+            fields[First].kind != Kind::String || fields[Second].kind != Kind::String ||
+            !valid_uuid(fields[First].text) || !valid_uuid(fields[Second].text) ||
+            fields[First].text == fields[Second].text)
+            return result;
+        request.op = Operation::BridgeCreate;
+        request.first.assign(fields[First].text);
+        request.second.assign(fields[Second].text);
+    }
     else
     {
         return result;
@@ -319,6 +331,7 @@ public:
     virtual ValueResult room_revision(const std::string &room) = 0; // Opaque token.
     virtual Status region_check(const Proposal &proposal) = 0;
     virtual Status region_set(const Proposal &proposal) = 0;
+    virtual ValueResult bridge_create(const std::string &first, const std::string &second) = 0;
 };
 
 inline std::string response(std::string_view id, Status status,
@@ -359,7 +372,7 @@ inline std::string dispatch(Role role, std::string_view input, Backend &backend)
     ParseResult parsed = parse(input);
     const Request &r = parsed.request;
     if (parsed.status != Status::Ok) return response(r.id, parsed.status);
-    if ((r.op == Operation::RegionCheck || r.op == Operation::RegionSet) &&
+    if ((r.op == Operation::RegionCheck || r.op == Operation::RegionSet || r.op == Operation::BridgeCreate) &&
         role != Role::RoomEditor)
         return response(r.id, Status::Forbidden);
 
@@ -386,6 +399,13 @@ inline std::string dispatch(Role role, std::string_view input, Backend &backend)
         // Fixed-size success reply: no oversized user-controlled response
         // following a committed mutation.
         return response(r.id, backend.region_set(r.proposal), "{\"committed\":true}");
+    case Operation::BridgeCreate:
+    {
+        const auto result = backend.bridge_create(r.first, r.second);
+        if (result.status != Status::Ok) return response(r.id, result.status);
+        if (!valid_uuid(result.value)) return response(r.id, Status::InternalError);
+        return response(r.id, Status::Ok, "{\"room_uuid\":\"" + result.value + "\"}");
+    }
     }
     return response(r.id, Status::InternalError);
 }

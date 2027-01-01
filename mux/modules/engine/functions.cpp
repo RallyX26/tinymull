@@ -4352,7 +4352,7 @@ void do_mullbridge(dbref executor, dbref caller, dbref enactor, int eval,
     const dbref first = mull_identity_lookup(arg1, strlen(reinterpret_cast<const char *>(arg1)));
     const dbref second = mull_identity_lookup(arg2, strlen(reinterpret_cast<const char *>(arg2)));
     dbref room = NOTHING;
-    if (!mull_build_test_bridge(executor, first, second, room))
+    if (!mull_build_test_bridge(first, second, room))
     {
         notify(executor, T("MULL bridge refused or storage failed.")); return;
     }

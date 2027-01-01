@@ -1,4 +1,4 @@
-// Optional local, read-only service. Called only from the engine thread.
+// Optional local service, read-only by default. Called only from the engine thread.
 #ifndef MULL_IPC_H
 #define MULL_IPC_H
 #include "mull_protocol.h"
@@ -35,6 +35,18 @@ public:
     }
     Status region_check(const Proposal &) override { return Status::Forbidden; }
     Status region_set(const Proposal &) override { return Status::Forbidden; }
+    ValueResult bridge_create(const std::string &first, const std::string &second) override {
+        if (mull_identity_coverage() != MullIdentityCoverage::Sealed)
+            return {Status::IdentityUnsealed, {}};
+        dbref a = mull_identity_lookup(reinterpret_cast<const UTF8 *>(first.data()), first.size());
+        dbref b = mull_identity_lookup(reinterpret_cast<const UTF8 *>(second.data()), second.size());
+        dbref result = NOTHING;
+        if (!mull_build_test_bridge(a, b, result)) return {Status::AssignmentForbidden, {}};
+        size_t length = 0;
+        const UTF8 *id = atr_get_raw_LEN(result, A_MULL_IDENTITY, &length);
+        if (!mull_identity_valid(id, length)) std::abort();
+        return {Status::Ok, std::string(reinterpret_cast<const char *>(id), length)};
+    }
 };
 
 static int listener = -1, client = -1;
@@ -44,6 +56,7 @@ static dev_t socket_device = 0;
 static ino_t socket_inode = 0;
 static std::chrono::steady_clock::time_point deadline;
 static NativeReader backend;
+static Role role = Role::Reader;
 
 static void close_client() {
     if (client >= 0) close(client);
@@ -62,6 +75,10 @@ static void shutdown() {
 static bool start() {
     const char *configured = std::getenv("MULL_READ_SOCKET");
     if (!configured || !*configured) return true;
+    const char *writes = std::getenv("MULL_ENABLE_DIRECTOR_WRITES");
+    const char *prototype = std::getenv("MULL_ENABLE_BATCH_PROTOTYPE");
+    role = writes && prototype && strcmp(writes, "1") == 0 && strcmp(prototype, "1") == 0
+        ? Role::RoomEditor : Role::Reader;
     std::string path(configured);
     const auto slash = path.rfind('/');
     if (path.empty() || path[0] != '/' || slash == std::string::npos ||
@@ -118,7 +135,7 @@ static void tick() {
             if (buf[i] == '\n') {
                 // One frame per connection; never execute pipelined bytes.
                 if (i != n-1) { close_client(); return; }
-                output = dispatch(Role::Reader, input, backend) + "\n";
+                output = dispatch(role, input, backend) + "\n";
                 break;
             }
             if (input.size() == max_request_bytes) { close_client(); return; }

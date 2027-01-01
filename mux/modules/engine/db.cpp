@@ -4114,10 +4114,11 @@ MullRoomZoneCheck mull_room_zone_commit(dbref executor, dbref room,
 // Opt-in, fixed-content diagnostic for a live, two-attachment batch. It is
 // intentionally not a manifest interpreter or an external Director endpoint.
 // Only fresh, exitless non-Limbo rooms are accepted as attachments.
-bool mull_build_test_bridge(dbref executor, dbref first, dbref second, dbref &created)
+bool mull_build_test_bridge(dbref first, dbref second, dbref &created)
 {
     created = NOTHING;
-    if (!Good_obj(executor) || !God(executor) || !g_pSQLiteBackend ||
+    const char *enabled = std::getenv("MULL_ENABLE_BATCH_PROTOTYPE");
+    if (!enabled || strcmp(enabled, "1") != 0 || !g_pSQLiteBackend ||
         mudstate.bSQLiteLoading || mull_identity_coverage() != MullIdentityCoverage::Sealed ||
         first <= 0 || second <= 0 || first == second ||
         !Good_obj(first) || !Good_obj(second) || Going(first) || Going(second) ||
