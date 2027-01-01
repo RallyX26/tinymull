@@ -61,5 +61,8 @@ fi
 # Dedicated native SQLite lifecycle check (not just the flatfile smoke corpus).
 bash tools/mull/verify-region-restart.sh
 
+# Native atomic bridge diagnostic, rollback, movement and restart.
+python3 tools/mull/verify-live-batch.py
+
 # Dedicated native object identity lifecycle and flatfile transport gate.
 bash tools/mull/verify-identity.sh
